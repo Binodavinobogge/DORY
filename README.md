@@ -47,8 +47,11 @@ ripetendo il ciclo finche' non ha un quadro completo.
   - `fake` — prova tutti gli strumenti (per testare il ciclo);
   - `rule` — regole `if/else` sulle prove raccolte;
   - `llm` — un LLM (OpenAI/LM Studio/Ollama…) ragiona come un vero pentester.
-- **Strumenti** (`dory/tools/`): le azioni reali. `web_recon` (Python, sola
-  lettura) e qualsiasi comando esterno via `CommandTool` (es. `nmap`).
+- **Strumenti** (`dory/tools/`): le azioni reali. **50+ strumenti** di
+  ricognizione ed enumerazione: 3 scritti in Python (sola lettura) e tanti
+  comandi esterni via `CommandTool` (nmap, nuclei, whatweb, subfinder, nikto,
+  sslscan, enum4linux…). Solo recon/scansione: niente brute-force o exploit
+  attivi nel catalogo automatico.
 - **Prove** (`dory/evidence.py`): ogni azione diventa una prova salvata in JSON.
 - **Agente** (`dory/agent.py`): il ciclo `decidi → esegui → salva → ripeti`.
 
@@ -94,7 +97,8 @@ CommandTool("whatweb", "whatweb", ["{target}"], "Identifica tecnologie web.")
 
 ## 🗺️ Roadmap
 
-- [ ] Piu' strumenti nel catalogo
+- [x] Catalogo con 50+ strumenti di ricognizione
+- [ ] Moduli offensivi opt-in (brute-force, injection) in sandbox dedicata
 - [ ] Database per le prove (al posto dei file JSON)
 - [ ] Interfaccia web (dashboard)
 - [ ] Multi-agente in parallelo
