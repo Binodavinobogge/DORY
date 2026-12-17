@@ -7,6 +7,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         nmap \
         whois \
         dnsutils \
+        dnsrecon \
+        whatweb \
+        wafw00f \
+        nikto \
+        sslscan \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
