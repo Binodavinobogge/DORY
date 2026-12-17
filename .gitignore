@@ -1,0 +1,12 @@
+# prove generate dalle esecuzioni (non vanno nel repo)
+evidence/
+
+# cache e ambienti Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# chiavi / segreti: MAI nel repo
+.env
+*.key
