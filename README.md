@@ -47,7 +47,7 @@ ripetendo il ciclo finche' non ha un quadro completo.
   - `fake` — prova tutti gli strumenti (per testare il ciclo);
   - `rule` — regole `if/else` sulle prove raccolte;
   - `llm` — un LLM (OpenAI/LM Studio/Ollama…) ragiona come un vero pentester.
-- **Strumenti** (`dory/tools/`): le azioni reali. **50+ strumenti** di
+- **Strumenti** (`dory/tools/`): le azioni reali. **60+ strumenti** di
   ricognizione ed enumerazione: 3 scritti in Python (sola lettura) e tanti
   comandi esterni via `CommandTool` (nmap, nuclei, whatweb, subfinder, nikto,
   sslscan, enum4linux…). Solo recon/scansione: niente brute-force o exploit

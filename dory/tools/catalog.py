@@ -158,5 +158,39 @@ def default_tools() -> dict[str, Tool]:
                     "Elenca gli export NFS di un host (showmount)."),
         CommandTool("ldapsearch", "ldapsearch", ["-x", "-H", "ldap://{target}", "-s", "base"],
                     "Interrogazione LDAP anonima di base (ldapsearch)."),
+
+        # ============ 11) Screenshot & recon visuale ============
+        CommandTool("gowitness", "gowitness", ["single", "--url", "{target}"],
+                    "Screenshot di pagine web (gowitness).", timeout=180.0),
+        CommandTool("eyewitness", "eyewitness", ["--single", "{target}", "--web", "--no-prompt"],
+                    "Screenshot e report visuale di siti (EyeWitness).", timeout=180.0),
+
+        # ============ 12) Infrastruttura: ASN / CDN / cloud / motori ============
+        CommandTool("asnmap", "asnmap", ["-silent", "-d", "{target}"],
+                    "Trova i range IP (ASN) legati a un dominio/azienda (asnmap)."),
+        CommandTool("cdncheck", "cdncheck", ["-silent", "-i", "{target}"],
+                    "Rileva se un host sta dietro CDN/WAF/cloud (cdncheck)."),
+        CommandTool("cloud_enum", "cloud_enum", ["-k", "{target}"],
+                    "Cerca asset cloud pubblici (AWS/Azure/GCP) per keyword (cloud_enum).",
+                    timeout=300.0),
+        CommandTool("uncover", "uncover", ["-silent", "-q", "{target}"],
+                    "Trova host esposti via motori tipo Shodan/Censys (uncover; servono chiavi)."),
+
+        # ============ 13) TLS (dati in massa) ============
+        CommandTool("tlsx", "tlsx", ["-silent", "-u", "{target}"],
+                    "Raccoglie dati dai certificati TLS su larga scala (tlsx)."),
+
+        # ============ 14) Config web & analisi JavaScript ============
+        CommandTool("shcheck", "shcheck", ["{target}"],
+                    "Controlla gli header di sicurezza HTTP (shcheck)."),
+        CommandTool("corsy", "corsy", ["-u", "{target}"],
+                    "Cerca configurazioni CORS deboli (corsy).", timeout=180.0),
+        CommandTool("linkfinder", "linkfinder", ["-i", "{target}", "-o", "cli"],
+                    "Estrae endpoint/URL nascosti dentro i file JavaScript (LinkFinder).",
+                    timeout=180.0),
+
+        # ============ 15) URL archiviati (altra fonte) ============
+        CommandTool("waymore", "waymore", ["-i", "{target}", "-mode", "U"],
+                    "Raccoglie URL storici da piu' archivi (waymore).", timeout=300.0),
     ]
     return {t.name: t for t in tools}
