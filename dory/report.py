@@ -75,7 +75,7 @@ def build_markdown(run_id: str, items: list[dict[str, Any]]) -> str:
     out.append("| # | Esito | Strumento | Bersaglio | Riassunto |")
     out.append("|---|:-----:|-----------|-----------|-----------|")
     for i, e in enumerate(items, 1):
-        esito = "✅" if e.get("status") == "ok" else "❌"
+        esito = "OK" if e.get("status") == "ok" else "ERR"
         summ = (e.get("summary", "") or "").replace("|", "\\|")[:90]
         out.append(f"| {i} | {esito} | {e.get('tool','')} | {e.get('target','')} | {summ} |")
     out.append("")
