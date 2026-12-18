@@ -54,6 +54,8 @@ ripetendo il ciclo finche' non ha un quadro completo.
   attivi nel catalogo automatico.
 - **Prove** (`dory/evidence.py`): ogni azione diventa una prova salvata in JSON.
 - **Agente** (`dory/agent.py`): il ciclo `decidi → esegui → salva → ripeti`.
+- **Report** (`dory/report.py`): trasforma le prove di una run in un report
+  Markdown leggibile (sintesi + dettaglio di ogni azione).
 
 ## 🚀 Avvio rapido (serve solo Python)
 
@@ -66,6 +68,9 @@ python examples/run_tool.py nmap scanme.nmap.org profile=service
 
 # l'agente autonomo (cervello a regole, gratis)
 python examples/run_agent_rules.py scanme.nmap.org
+
+# genera un report leggibile (Markdown) dall'ultima run di prove
+python examples/make_report.py
 ```
 
 ### Con un cervello LLM
@@ -97,7 +102,8 @@ CommandTool("whatweb", "whatweb", ["{target}"], "Identifica tecnologie web.")
 
 ## 🗺️ Roadmap
 
-- [x] Catalogo con 50+ strumenti di ricognizione
+- [x] Catalogo con 60+ strumenti di ricognizione
+- [x] Report Markdown dalle prove di una run
 - [ ] Moduli offensivi opt-in (brute-force, injection) in sandbox dedicata
 - [ ] Database per le prove (al posto dei file JSON)
 - [ ] Interfaccia web (dashboard)
