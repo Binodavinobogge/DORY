@@ -28,6 +28,22 @@
 > ╚══════════════════════════════════════════════════════════════╝
 > ```
 
+## See it run
+
+<p align="center">
+  <img src="docs/demo/dory-demo-run.gif" alt="A full DORY run in the terminal: menu, rule-based agent, web recon, nmap, report" width="820">
+</p>
+
+A real, unedited run against my own practice box on `127.0.0.1` (Apache + SSH):
+`web_recon` gets HTTPS 200 and Apache/2.4.58, `nmap` finds ports 22, 80 and 443 open,
+the agent stops and the evidence goes into a Markdown report. The agent run itself
+took about 0.1 s because it's localhost; a real remote host takes seconds to minutes.
+
+This run uses the free **rule-based brain** (offline, no API key), so the plan is
+fixed if/then rules. Plug in an LLM (any provider, or a local model through Ollama or
+LM Studio) and the model reads the evidence, picks the next tool and its parameters
+and explains every step: that's the smarter mode, and it isn't shown in this clip.
+
 ## What DORY is
 
 **DORY** is a penetration testing framework with a swappable "brain". You give
