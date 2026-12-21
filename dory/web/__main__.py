@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..banner import show_banner
 from .server import serve
 
 
@@ -13,6 +14,7 @@ def main() -> None:
                     help="indirizzo di ascolto (default solo locale)")
     ap.add_argument("--port", type=int, default=8787, help="porta (default 8787)")
     args = ap.parse_args()
+    show_banner(subtitle="dashboard web")
     serve(db_path=args.db, host=args.host, port=args.port)
 
 
