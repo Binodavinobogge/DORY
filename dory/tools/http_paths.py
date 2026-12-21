@@ -46,6 +46,12 @@ class HttpPathsTool(Tool):
     def param_help(self) -> dict[str, str]:
         return {"timeout": "max seconds per request (number, default 6)"}
 
+    def describe_command(self, target: str, **params: Any) -> str:
+        base = target.rstrip("/")
+        if not base.startswith(("http://", "https://")):
+            base = "https://" + base
+        return f"python · GET {base}/{{{len(_COMMON_PATHS)} common paths}}"
+
     def run(self, target: str, timeout: Any = 6.0, **params: Any) -> ToolResult:
         try:
             timeout = float(timeout)

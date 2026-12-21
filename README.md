@@ -31,6 +31,30 @@
 ## See it run
 
 <p align="center">
+  <img src="docs/demo/dory-hud.gif" alt="The DORY live HUD: the run's terminal in the middle, agent loop, active module, attack surface and evidence store around it" width="900">
+</p>
+
+That's the **live HUD**: when you start an agent from `python -m dory` (options
+1, 2 and 3), the run opens in this full-screen interface. The run's terminal sits
+on the left and the panels around it update as the agent works:
+
+- **AGENT LOOP**: DECIDE, EXECUTE and EVIDENCE light up one at a time, step by step;
+- **ACTIVE MODULE**: the tool the brain picked and the exact command it runs;
+- **ATTACK SURFACE**: open ports, web paths, TLS and HTTP, added as they're found
+  (paths worth a closer look are highlighted);
+- **EVIDENCE STORE**: evidence and run counters, read from `dory.db`.
+
+It plays sound effects too: a low beat underneath, blips when the brain decides,
+key ticks when a command starts, a chime when evidence is saved. It's all
+generated in code with the standard library (no audio files, no dependencies).
+Mute it with `--mute` or `DORY_SOUND=0`, keep the effects without the beat with
+`DORY_MUSIC=0`, skip the HUD with `--no-hud` or `DORY_NO_HUD=1`. The terminal
+needs to be at least 110×36 (a maximized window is fine). One run straight into
+the HUD: `python -m dory.hud <target>`.
+
+The plain version, without the HUD:
+
+<p align="center">
   <img src="docs/demo/dory-demo-run.gif" alt="A full DORY run in the terminal: menu, rule-based agent, web recon, nmap, report" width="820">
 </p>
 
@@ -101,6 +125,11 @@ Two ways to save it, same interface:
 - **JSONL file** — one piece per line, easy to read by hand;
 - **SQLite database** — queryable ("every run on this host", "how many
   errors?") and shared across several agents.
+
+**The HUD** (`dory/hud/`) is the live terminal interface: it hooks into the
+agent's events (`Agent(on_event=...)`) so every panel shows the real run. Plain
+ANSI codes and the standard library only, works on Windows Terminal, macOS and
+Linux terminals.
 
 **The report** (`dory/report.py`) turns a run's evidence into a readable
 **Markdown** document — summary up top, then the detail of each action — from a

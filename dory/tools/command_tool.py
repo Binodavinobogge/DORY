@@ -34,6 +34,14 @@ class CommandTool(Tool):
     def param_choices(self) -> dict[str, list[str]]:
         return {"profile": list(self.profiles)} if self.profiles else {}
 
+    def _chosen_args(self, params: dict[str, Any]) -> list[str]:
+        profile = params.get("profile")
+        return self.profiles.get(profile, self.args) if self.profiles else self.args
+
+    def describe_command(self, target: str, **params: Any) -> str:
+        args = [a.replace(self.placeholder, target) for a in self._chosen_args(params)]
+        return " ".join([self.binary] + args)
+
     def run(self, target: str, **params: Any) -> ToolResult:
         path = shutil.which(self.binary)
         if not path:
@@ -43,7 +51,7 @@ class CommandTool(Tool):
 
         # pick the arguments: a valid profile, otherwise the defaults
         profile = params.get("profile")
-        chosen = self.profiles.get(profile, self.args) if self.profiles else self.args
+        chosen = self._chosen_args(params)
         argv = [path] + [a.replace(self.placeholder, target) for a in chosen]
 
         try:

@@ -36,6 +36,9 @@ class TlsInfoTool(Tool):
     def param_help(self) -> dict[str, str]:
         return {"port": "TLS port to connect to (number, default 443)"}
 
+    def describe_command(self, target: str, **params: Any) -> str:
+        return f"python · TLS handshake {_clean_host(target)}:{params.get('port', 443)}"
+
     def run(self, target: str, port: Any = 443, **params: Any) -> ToolResult:
         host = _clean_host(target)
         try:
