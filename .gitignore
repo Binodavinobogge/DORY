@@ -10,3 +10,6 @@ venv/
 # chiavi / segreti: MAI nel repo
 .env
 *.key
+
+# configurazione LLM personale (puo' contenere chiavi)
+dory-llm.json
