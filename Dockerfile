@@ -6,12 +6,15 @@ FROM python:3.12-slim
 # 1) Set "core": pacchetti sempre presenti in Debian. Se manca, il build fallisce.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git \
+        bubblewrap \
         nmap masscan \
         whois dnsutils dnsenum fierce \
         nikto sslscan dirb \
         smbclient snmp onesixtyone nbtscan \
         ldap-utils nfs-common \
     && rm -rf /var/lib/apt/lists/*
+# bubblewrap = backend forte per la sandbox di DORY (dory/sandbox):
+# gli strumenti offensivi girano dentro namespace isolati.
 
 # 2) Set "best-effort" apt: utili ma non sempre nei repo. Se manca, si salta
 #    (|| true) senza bloccare il build; a runtime il tool dira' "non installato".
