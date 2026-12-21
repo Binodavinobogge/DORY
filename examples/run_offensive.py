@@ -18,12 +18,14 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.offensive import authorize, offensive_enabled, offensive_tools
 from dory.offensive.catalog import offensive_tools as _force
 from dory.sandbox import available_backend, describe_backend
 
 
 def main() -> None:
+    show_banner()
     target = sys.argv[1] if len(sys.argv) > 1 else "localhost"
 
     print(f"[DORY] opt-in offensivo attivo? {offensive_enabled()}")

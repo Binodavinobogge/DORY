@@ -9,10 +9,12 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory import db, report
 
 
 def main() -> None:
+    show_banner()
     db_path = "dory.db"
     if len(sys.argv) > 1:
         run_id = sys.argv[1]

@@ -12,6 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.agent import Agent
 from dory.brain.fake_brain import FakeBrain
 from dory.db import SqliteEvidenceStore
@@ -19,6 +20,7 @@ from dory.tools.catalog import default_tools
 
 
 def main() -> None:
+    show_banner()
     target = sys.argv[1] if len(sys.argv) > 1 else "scanme.nmap.org"
     objective = "Ricognizione di base del bersaglio"
 

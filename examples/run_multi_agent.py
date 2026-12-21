@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.brain.fake_brain import FakeBrain
 from dory.db import SqliteEvidenceStore
 from dory.multi import AgentJob, JobResult, MultiAgent
@@ -18,6 +19,7 @@ from dory.tools.catalog import default_tools
 
 
 def main() -> None:
+    show_banner()
     targets = sys.argv[1:] or ["scanme.nmap.org", "127.0.0.1", "example.com"]
     jobs = [AgentJob(target=t, objective="Ricognizione di base") for t in targets]
 

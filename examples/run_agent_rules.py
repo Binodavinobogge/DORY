@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.agent import Agent
 from dory.brain.rule_brain import RuleBrain
 from dory.evidence import EvidenceStore
@@ -17,6 +18,7 @@ from dory.tools.catalog import default_tools
 
 
 def main() -> None:
+    show_banner()
     target = sys.argv[1] if len(sys.argv) > 1 else "scanme.nmap.org"
     tools = default_tools()
     agent = Agent(RuleBrain(), tools, EvidenceStore())

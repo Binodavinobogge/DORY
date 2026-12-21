@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.agent import Agent
 from dory.brain.llm_brain import LLMBrain
 from dory.evidence import EvidenceStore
@@ -27,6 +28,7 @@ from dory.tools.catalog import default_tools
 
 
 def main() -> None:
+    show_banner()
     ap = argparse.ArgumentParser(description="Agente DORY con cervello LLM")
     ap.add_argument("target", help="URL o dominio AUTORIZZATO")
     ap.add_argument("--provider", help="es. anthropic, openai, ollama, lmstudio, gemini...")

@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.agent import Agent
 from dory.brain.fake_brain import FakeBrain
 from dory.evidence import EvidenceStore
@@ -17,6 +18,7 @@ from dory.tools.web_recon import WebReconTool
 
 
 def main() -> None:
+    show_banner()
     if len(sys.argv) < 2:
         print("Uso: python examples/run_agent.py <url-o-dominio>")
         raise SystemExit(1)

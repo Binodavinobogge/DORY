@@ -11,10 +11,12 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from dory.banner import show_banner
 from dory.report import generate
 
 
 def main() -> None:
+    show_banner()
     run_dir = sys.argv[1] if len(sys.argv) > 1 else None
     try:
         path = generate(run_dir)
