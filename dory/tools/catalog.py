@@ -29,7 +29,10 @@ from .http_paths import HttpPathsTool
 _WL = "/usr/share/wordlists/dirb/common.txt"
 
 
-def default_tools() -> dict[str, Tool]:
+def default_tools(include_offensive: bool = False) -> dict[str, Tool]:
+    """Catalogo di ricognizione. Con include_offensive=True aggiunge i moduli
+    offensivi, MA solo se l'opt-in e' attivo (DORY_OFFENSIVE=1): altrimenti
+    restano fuori. Vedi dory/offensive/."""
     tools: list[Tool] = [
         # ============ 1) Strumenti Python, sempre disponibili (sola lettura) ============
         WebReconTool(),
@@ -193,4 +196,8 @@ def default_tools() -> dict[str, Tool]:
         CommandTool("waymore", "waymore", ["-i", "{target}", "-mode", "U"],
                     "Raccoglie URL storici da piu' archivi (waymore).", timeout=300.0),
     ]
-    return {t.name: t for t in tools}
+    catalog = {t.name: t for t in tools}
+    if include_offensive:
+        from ..offensive import offensive_tools  # import locale: evita cicli
+        catalog.update(offensive_tools())
+    return catalog

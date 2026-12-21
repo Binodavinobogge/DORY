@@ -1,0 +1,12 @@
+# File di SCOPE di DORY — host AUTORIZZATI per i moduli offensivi.
+#
+# Copia questo file come 'dory-scope.txt' e metti UNA riga per ciascun
+# host, dominio o rete di cui hai l'AUTORIZZAZIONE SCRITTA a fare test.
+# I moduli offensivi (brute-force, injection) si rifiutano di toccare
+# qualsiasi cosa non elencata qui.
+#
+# Esempi (scommenta e adatta ai TUOI sistemi autorizzati):
+# localhost
+# 127.0.0.1
+# 10.0.0.0/24            # una rete interna di laboratorio
+# test.esempio-tuo.it    # dominio + sottodomini (api.test.esempio-tuo.it incluso)
