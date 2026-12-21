@@ -103,6 +103,23 @@ def build_markdown(run_id: str, items: list[dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
+def build_markdown_from_db(db_path: str, run_id: str) -> str:
+    """Costruisce lo stesso report Markdown leggendo le prove dal database SQLite."""
+    from . import db  # import locale: report.py resta usabile anche senza db
+
+    items = db.load_evidence(db_path, run_id)
+    return build_markdown(run_id, items)
+
+
+def generate_from_db(db_path: str, run_id: str, out_path: str | None = None) -> str:
+    """Genera il report di una run dal database e lo salva. Ritorna il percorso."""
+    markdown = build_markdown_from_db(db_path, run_id)
+    out_path = out_path or f"report-{run_id}.md"
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(markdown)
+    return out_path
+
+
 def generate(run_dir: str | None = None, base_dir: str = "evidence",
              out_name: str = "report.md") -> str:
     """Genera il report e lo salva dentro la cartella della run. Ritorna il percorso.
