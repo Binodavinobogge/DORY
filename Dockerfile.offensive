@@ -1,0 +1,43 @@
+# Immagine DEDICATA ai moduli offensivi di DORY (brute-force, injection).
+#
+# E' separata di proposito dall'immagine normale: gli strumenti che fanno
+# "rumore" (sqlmap, hydra, commix) stanno SOLO qui, non nell'immagine di
+# ricognizione. Dentro c'e' bubblewrap, cosi' ogni strumento gira in una
+# sandbox con namespace isolati (vedi dory/sandbox).
+#
+# USO CONSENTITO SOLO SU SISTEMI DI CUI HAI L'AUTORIZZAZIONE.
+# I moduli offensivi partono comunque solo se:
+#   - DORY_OFFENSIVE=1 (opt-in esplicito), e
+#   - il bersaglio e' nel file di scope (dory-scope.txt).
+#
+# Build:  docker build -f Dockerfile.offensive -t dory-offensive .
+# Run:    docker run --rm -it \
+#            -e DORY_OFFENSIVE=1 \
+#            -v "$PWD/dory-scope.txt:/dory/dory-scope.txt:ro" \
+#            -v "$PWD/data:/data:ro" \
+#            dory-offensive examples/run_offensive.py <host-nel-tuo-scope>
+
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates git \
+        bubblewrap \
+        nmap \
+        hydra \
+        sqlmap \
+    && rm -rf /var/lib/apt/lists/*
+
+# commix e altri da pip (best-effort: se non c'e', lo strumento dira' "non installato")
+RUN pip install --no-cache-dir commix || true
+
+WORKDIR /dory
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+
+# /data: qui monti (in sola lettura) le liste per il brute-force (users.txt, passwords.txt)
+VOLUME ["/dory/evidence", "/data"]
+
+# NIENTE comando offensivo di default: l'immagine non attacca nulla da sola.
+ENTRYPOINT ["python"]
+CMD ["examples/run_offensive.py"]
