@@ -1,5 +1,12 @@
 # prove generate dalle esecuzioni (non vanno nel repo)
 evidence/
+*.db
+*.db-wal
+*.db-shm
+report-*.md
+
+# scope REALE dei moduli offensivi: mai nel repo (puo' contenere host privati)
+dory-scope.txt
 
 # cache e ambienti Python
 __pycache__/
