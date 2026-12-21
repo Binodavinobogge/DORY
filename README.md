@@ -46,12 +46,14 @@ ripetendo il ciclo finche' non ha un quadro completo.
   interfaccia, intercambiabili:
   - `fake` — prova tutti gli strumenti (per testare il ciclo);
   - `rule` — regole `if/else` sulle prove raccolte;
-  - `llm` — un LLM (OpenAI/LM Studio/Ollama…) ragiona come un vero pentester.
+  - `llm` — un LLM a tua scelta (Claude, OpenAI, Gemini, Ollama, LM Studio…) ragiona come un vero pentester.
 - **Strumenti** (`dory/tools/`): le azioni reali. **60+ strumenti** di
   ricognizione ed enumerazione: 3 scritti in Python (sola lettura) e tanti
   comandi esterni via `CommandTool` (nmap, nuclei, whatweb, subfinder, nikto,
   sslscan, enum4linux…). Solo recon/scansione: niente brute-force o exploit
   attivi nel catalogo automatico.
+- **LLM** (`dory/llm/`): il collegamento al modello che scegli tu (cloud o
+  locale). Le risposte passano sempre dal validatore prima di diventare azioni.
 - **Prove** (`dory/evidence.py`): ogni azione diventa una prova salvata in JSON.
 - **Agente** (`dory/agent.py`): il ciclo `decidi → esegui → salva → ripeti`.
 - **Report** (`dory/report.py`): trasforma le prove di una run in un report
@@ -73,17 +75,43 @@ python examples/run_agent_rules.py scanme.nmap.org
 python examples/make_report.py
 ```
 
-### Con un cervello LLM
+### Con un cervello LLM (quello che vuoi tu)
+
+DORY si collega a **qualsiasi LLM**: Claude, OpenAI, Gemini, Groq, OpenRouter,
+Mistral, DeepSeek, Together, oppure **in locale e gratis** con Ollama, LM Studio,
+llama.cpp o vLLM. Basta scegliere fornitore e modello.
 
 ```bash
-# esempio: modello locale via LM Studio / Ollama (nessuna chiave)
-export DORY_LLM_URL="http://localhost:1234/v1"
-export DORY_LLM_MODEL="il-tuo-modello"
-python examples/run_agent_llm.py scanme.nmap.org
+python -m dory.llm providers            # elenco dei fornitori supportati
+
+# locale, gratis, nessuna chiave (i dati restano sul tuo PC)
+python examples/run_agent_llm.py scanme.nmap.org --provider ollama --model llama3.1
+
+# Claude
+export ANTHROPIC_API_KEY="..."
+python examples/run_agent_llm.py scanme.nmap.org --provider anthropic
+
+# OpenAI (o gemini, groq, openrouter, mistral, deepseek...: stessa idea)
+export OPENAI_API_KEY="..."
+python examples/run_agent_llm.py scanme.nmap.org --provider openai --model <nome-modello>
+
+# qualsiasi altro server OpenAI-compatibile
+python examples/run_agent_llm.py scanme.nmap.org --url http://mio-server:8000/v1 --model <nome>
+
+# prova solo il collegamento, senza toccare nessun bersaglio
+python -m dory.llm check --provider ollama --model llama3.1
 ```
 
-Funziona con qualsiasi endpoint OpenAI-compatibile (cloud o locale) cambiando
-`DORY_LLM_URL`, `DORY_LLM_MODEL`, `DORY_LLM_KEY`.
+Invece degli argomenti puoi usare le variabili `DORY_LLM_PROVIDER`,
+`DORY_LLM_MODEL`, `DORY_LLM_URL`, `DORY_LLM_KEY`, oppure copiare
+`dory-llm.example.json` in `dory-llm.json` (escluso da git: niente chiavi
+pubblicate per sbaglio).
+
+**Sicurezza:** l'LLM non esegue niente da solo. Ogni sua risposta passa da un
+validatore (`dory/brain/validate.py`): deve essere JSON valido, usare solo
+strumenti del catalogo e solo parametri/valori ammessi. Il bersaglio lo decidi
+tu, mai il modello. Se la risposta non e' valida il modello riceve gli errori e
+riprova; se sbaglia ancora, DORY si ferma senza eseguire nulla.
 
 ## Con Docker (strumenti gia' inclusi, isolato)
 
@@ -91,6 +119,14 @@ Funziona con qualsiasi endpoint OpenAI-compatibile (cloud o locale) cambiando
 docker build -t dory .
 docker run --rm -v "${PWD}/evidence:/dory/evidence" dory examples/run_agent_rules.py scanme.nmap.org
 ```
+
+## Test
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Nessuna rete e nessuna chiave: le risposte degli LLM sono simulate.
 
 ## Aggiungere uno strumento
 
@@ -104,6 +140,7 @@ CommandTool("whatweb", "whatweb", ["{target}"], "Identifica tecnologie web.")
 
 - [x] Catalogo con 60+ strumenti di ricognizione
 - [x] Report Markdown dalle prove di una run
+- [x] Collegamento a qualsiasi LLM (cloud o locale) con validazione delle decisioni
 - [ ] Moduli offensivi opt-in (brute-force, injection) in sandbox dedicata
 - [ ] Database per le prove (al posto dei file JSON)
 - [ ] Interfaccia web (dashboard)

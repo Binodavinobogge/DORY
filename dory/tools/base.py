@@ -28,5 +28,11 @@ class Tool:
         Tutto cio' che non e' elencato qui viene ignorato (sicurezza)."""
         return {}
 
+    def param_choices(self) -> dict[str, list[str]]:
+        """Per i parametri con valori FISSI: nome -> valori ammessi.
+
+        Il validatore rifiuta qualsiasi altro valore scelto dall'LLM."""
+        return {}
+
     def run(self, target: str, **params: Any) -> ToolResult:
         raise NotImplementedError

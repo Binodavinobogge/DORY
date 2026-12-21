@@ -31,6 +31,9 @@ class CommandTool(Tool):
             return {"profile": "uno tra: " + ", ".join(self.profiles)}
         return {}
 
+    def param_choices(self) -> dict[str, list[str]]:
+        return {"profile": list(self.profiles)} if self.profiles else {}
+
     def run(self, target: str, **params: Any) -> ToolResult:
         path = shutil.which(self.binary)
         if not path:

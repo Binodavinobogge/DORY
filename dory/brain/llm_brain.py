@@ -1,4 +1,4 @@
-"""Cervello LLM: un vero RAGIONATORE (metodo ReAct).
+"""Cervello LLM: un vero RAGIONATORE (metodo ReAct), collegabile a QUALSIASI LLM.
 
 Un LLM (rete neurale gia' addestrata = machine learning) fa da motore di
 ragionamento. Ad ogni passo gli diamo: l'obiettivo, il menu' degli strumenti
@@ -6,29 +6,19 @@ CON i loro parametri ammessi, e TUTTE le prove raccolte finora (in dettaglio).
 Lui ragiona e risponde con un JSON: un pensiero, poi l'azione (quale strumento
 + quali parametri) oppure lo stop con una conclusione.
 
-E' "articolato" perche':
-- legge l'intero stato (non due regole fisse) e sceglie di conseguenza;
-- sceglie anche i PARAMETRI (es. il profilo di nmap), non solo lo strumento;
-- evita di ripetere cio' che ha gia' fatto;
-- decide DA SOLO quando l'obiettivo e' raggiunto e scrive una conclusione.
+Quale LLM? Lo decidi tu (vedi `dory/llm/`): Claude, OpenAI, Gemini, Groq,
+OpenRouter, Mistral, DeepSeek, oppure locale con Ollama / LM Studio / llama.cpp.
 
-Parla il protocollo OpenAI-compatibile: va con LM Studio/Ollama in locale e con
-i servizi cloud, cambiando solo URL/modello/chiave (variabili d'ambiente).
+Sicurezza: la risposta del modello passa SEMPRE dal validatore
+(`brain/validate.py`) prima di diventare un'azione. Se non e' valida, il modello
+riceve l'elenco degli errori e puo' correggersi; se continua a sbagliare, DORY
+si ferma invece di eseguire qualcosa di non controllato.
 """
 from __future__ import annotations
 
-import json
-import os
-import ssl
-import urllib.request
-
+from ..llm import LLMClient, make_client
 from .base import Brain, Decision
-
-try:
-    import certifi
-    _SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except Exception:
-    _SSL_CONTEXT = ssl.create_default_context()
+from .validate import InvalidDecision, parse_decision
 
 SYSTEM_PROMPT = """Sei il cervello di DORY, un agente di penetration test che opera
 SOLO su bersagli autorizzati. Lavori col metodo "ragiona poi agisci".
@@ -52,18 +42,48 @@ oppure, per fermarti:
 
 
 class LLMBrain(Brain):
-    def __init__(self, base_url: str | None = None, model: str | None = None,
-                 api_key: str | None = None, timeout: float = 90.0):
-        self.base_url = (base_url or os.environ.get("DORY_LLM_URL",
-                         "http://localhost:1234/v1")).rstrip("/")
-        self.model = model or os.environ.get("DORY_LLM_MODEL", "local-model")
-        self.api_key = api_key or os.environ.get("DORY_LLM_KEY", "not-needed")
-        self.timeout = timeout
+    """Cervello che chiede la prossima mossa a un LLM a tua scelta.
+
+        LLMBrain()                                    # config da env / dory-llm.json
+        LLMBrain(provider="ollama", model="llama3.1")
+        LLMBrain(client=un_client_gia_pronto)
+    """
+
+    def __init__(self, client: LLMClient | None = None, max_retries: int = 2,
+                 **llm_options):
+        self.client = client or make_client(**llm_options)
+        self.max_retries = max_retries
+
+    # comodi per stampare quale modello si sta usando
+    @property
+    def base_url(self) -> str:
+        return self.client.base_url
+
+    @property
+    def model(self) -> str:
+        return self.client.model
 
     def decide(self, objective: str, tools: dict, evidence: list) -> Decision:
         user_msg = self._build_user_message(objective, tools, evidence)
-        answer = self._ask_llm(user_msg)
-        return self._parse(answer, tools)
+        for attempt in range(self.max_retries + 1):
+            answer = self.client.chat(SYSTEM_PROMPT, user_msg)
+            try:
+                return parse_decision(answer, tools)
+            except InvalidDecision as e:
+                print(f"[DORY] risposta dell'LLM scartata (tentativo {attempt + 1}): {e}")
+                if attempt == self.max_retries:
+                    return Decision(
+                        action="stop",
+                        reason=(f"Risposta dell'LLM non valida dopo {attempt + 1} "
+                                f"tentativi: {e}"),
+                        conclusion="Nessuna azione eseguita: DORY esegue solo "
+                                   "decisioni validate.")
+                # gli rimandiamo la sua risposta con gli errori, perche' si corregga
+                user_msg = (f"{user_msg}\n\nLa tua risposta precedente era:\n"
+                            f"{answer[:1500]}\n\nNON VALIDA per questi motivi:\n- "
+                            + "\n- ".join(e.errors)
+                            + "\n\nRiprova: rispondi SOLO con un oggetto JSON valido.")
+        raise AssertionError("non raggiungibile")
 
     # --- descrive la situazione all'LLM, in dettaglio ---
     def _build_user_message(self, objective: str, tools: dict, evidence: list) -> str:
@@ -100,55 +120,3 @@ class LLMBrain(Brain):
             out = " ".join(d["stdout"].split())[:300]
             pezzi.append(f"output='{out}'")
         return ("\n    " + " | ".join(pezzi)) if pezzi else ""
-
-    # --- chiama l'LLM (protocollo OpenAI-compatibile) ---
-    def _ask_llm(self, user_msg: str) -> str:
-        payload = {
-            "model": self.model,
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_msg},
-            ],
-            "temperature": 0.2,
-        }
-        req = urllib.request.Request(
-            f"{self.base_url}/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json",
-                     "Authorization": f"Bearer {self.api_key}"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout, context=_SSL_CONTEXT) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-            return body["choices"][0]["message"]["content"]
-        except Exception as e:
-            raise RuntimeError(f"Non riesco a contattare l'LLM su {self.base_url}. "
-                               f"Dettaglio: {type(e).__name__}: {e}")
-
-    # --- trasforma la risposta JSON in una Decision, filtrando i parametri ---
-    def _parse(self, answer: str, tools: dict) -> Decision:
-        start, end = answer.find("{"), answer.rfind("}")
-        if start == -1 or end == -1:
-            return Decision(action="stop", reason="Risposta non in JSON",
-                            conclusion=answer[:200])
-        try:
-            obj = json.loads(answer[start:end + 1])
-        except json.JSONDecodeError:
-            return Decision(action="stop", reason="JSON non valido",
-                            conclusion=answer[start:end + 1][:200])
-
-        thought = obj.get("thought", "")
-        if obj.get("action") == "use_tool":
-            tool_name = obj.get("tool")
-            if tool_name not in tools:
-                return Decision(action="stop", thought=thought,
-                                reason=f"Strumento inesistente: {tool_name}")
-            # teniamo SOLO i parametri ammessi da quello strumento (sicurezza)
-            ammessi = set(tools[tool_name].param_help())
-            params = {k: v for k, v in (obj.get("params") or {}).items() if k in ammessi}
-            return Decision(action="use_tool", tool=tool_name, params=params,
-                            reason=obj.get("reason", ""), thought=thought)
-        return Decision(action="stop", thought=thought,
-                        reason=obj.get("reason", "L'LLM ha deciso di fermarsi."),
-                        conclusion=obj.get("conclusion", ""))
