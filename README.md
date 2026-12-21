@@ -109,7 +109,7 @@ injection) e stanno dietro un doppio lucchetto: vedi la sezione sicurezza.
 ```bash
 pip install -r requirements.txt
 
-# banner + comandi principali
+# banner + menu interattivo: scrivi il numero e premi invio
 python -m dory
 
 # un singolo strumento
@@ -122,6 +122,13 @@ python examples/run_agent_rules.py scanme.nmap.org
 # report Markdown dall'ultima run
 python examples/make_report.py
 ```
+
+Il menu di `python -m dory` fa le stesse cose senza ricordarsi i comandi:
+agente finto, a regole o con un LLM, un singolo strumento, elenco degli
+strumenti installati, fornitori LLM, report e dashboard. Prima di toccare un
+bersaglio te lo chiede e vuole la conferma che sei autorizzato. Le run finiscono
+in `dory.db`. Se l'input non e' un terminale (script, CI) o con `DORY_NO_MENU=1`
+stampa solo l'elenco dei comandi.
 
 > `scanme.nmap.org` e' l'host che il progetto Nmap mette a disposizione apposta
 > per le prove. Anche `127.0.0.1` (il tuo PC) va bene. Non scansionare host di
