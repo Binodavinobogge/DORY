@@ -1,0 +1,6 @@
+{
+  "provider": "ollama",
+  "model": "llama3.1",
+  "temperature": 0.2,
+  "max_tokens": 1024
+}

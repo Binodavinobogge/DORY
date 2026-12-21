@@ -64,10 +64,12 @@ interfaccia, si scambiano senza toccare il resto:
 - `rule` — regole `if/else` sulle prove (es. "se trovo WordPress, lancio wpscan"), gratis e senza modelli;
 - `llm` — un vero LLM ragiona come un pentester, sceglie strumenti **e** parametri e decide quando fermarsi.
 
-Il cervello LLM parla il protocollo OpenAI-compatibile, quindi funziona con
-**qualsiasi modello**: Claude, OpenAI, Gemini, oppure un modello **locale** con
-Ollama o LM Studio (nessuna chiave, nessun costo). Si configura con le variabili
-`DORY_LLM_URL`, `DORY_LLM_MODEL`, `DORY_LLM_KEY`.
+Il collegamento al modello sta in `dory/llm/`: funziona con **qualsiasi LLM** —
+Claude, OpenAI, Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together, oppure
+**in locale e gratis** con Ollama, LM Studio o llama.cpp. Ogni risposta del
+modello viene **validata** prima di essere eseguita (`dory/brain/validate.py`):
+se è sbagliata, DORY gli chiede di correggersi. Si configura con argomenti,
+con le variabili `DORY_LLM_*`, oppure con un file `dory-llm.json`.
 
 **Gli strumenti** (`dory/tools/`) sono le azioni reali. **60+ strumenti** di
 ricognizione ed enumerazione: 3 scritti in Python (sola lettura, girano sempre)
@@ -125,14 +127,16 @@ python examples/make_report.py
 ### Con un cervello LLM
 
 ```bash
-# modello locale via LM Studio / Ollama (nessuna chiave)
-export DORY_LLM_URL="http://localhost:1234/v1"
-export DORY_LLM_MODEL="il-tuo-modello"
-python examples/run_agent_llm.py scanme.nmap.org
+python -m dory.llm providers              # elenco dei fornitori supportati
+
+# modello locale via Ollama / LM Studio (nessuna chiave, gratis)
+python examples/run_agent_llm.py scanme.nmap.org --provider ollama --model llama3.1
 ```
 
-Funziona con qualunque endpoint OpenAI-compatibile, in cloud o locale, cambiando
-`DORY_LLM_URL`, `DORY_LLM_MODEL`, `DORY_LLM_KEY`.
+Invece degli argomenti puoi usare le variabili `DORY_LLM_PROVIDER`,
+`DORY_LLM_MODEL`, `DORY_LLM_URL`, `DORY_LLM_KEY`, oppure copiare
+`dory-llm.example.json` in `dory-llm.json` (escluso da git: niente chiavi nel
+repo). Verifica il collegamento con `python -m dory.llm check`.
 
 ### Prove su database + dashboard web
 
