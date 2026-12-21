@@ -34,5 +34,10 @@ class Tool:
         The validator rejects any other value the LLM picks."""
         return {}
 
+    def describe_command(self, target: str, **params: Any) -> str:
+        """One line saying what will actually run (shown live in the HUD)."""
+        extra = " ".join(f"{k}={v}" for k, v in params.items())
+        return f"python · {self.name} {target} {extra}".rstrip()
+
     def run(self, target: str, **params: Any) -> ToolResult:
         raise NotImplementedError

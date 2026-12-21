@@ -54,6 +54,10 @@ class WebReconTool(Tool):
     def param_help(self) -> dict[str, str]:
         return {"timeout": "max seconds to wait (number, default 10)"}
 
+    def describe_command(self, target: str, **params: Any) -> str:
+        url = target if target.startswith(("http://", "https://")) else "https://" + target
+        return f"python · GET {url}"
+
     def run(self, target: str, timeout: Any = 10.0, **params: Any) -> ToolResult:
         try:
             timeout = float(timeout)

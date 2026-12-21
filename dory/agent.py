@@ -6,7 +6,8 @@ conclusion) or when it hits the step limit.
 """
 from __future__ import annotations
 
-from typing import Callable
+import threading
+from typing import Any, Callable, Optional
 
 from .brain.base import Brain
 from .evidence import EvidenceStore
@@ -16,7 +17,9 @@ from .tools.base import Tool
 class Agent:
     def __init__(self, brain: Brain, tools: dict[str, Tool],
                  store: EvidenceStore, max_steps: int = 12,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print,
+                 on_event: Optional[Callable[[str, dict[str, Any]], None]] = None,
+                 cancel: Optional[threading.Event] = None):
         self.brain = brain
         self.tools = tools
         self.store = store
@@ -24,13 +27,33 @@ class Agent:
         # `log` lets you redirect the output (e.g. multi-agent: one buffer per
         # agent so lines don't get mixed up). Default: print to screen.
         self.log = log
+        # `on_event` gets every phase of the loop as (name, data): the HUD uses
+        # it to light up DECIDE / EXECUTE / EVIDENCE live. Events:
+        #   start, decide, decision, execute, evidence, stop, end
+        self.on_event = on_event
+        # set this from another thread to stop cleanly before the next step
+        self.cancel = cancel
+
+    def _emit(self, name: str, **data: Any) -> None:
+        if self.on_event is not None:
+            try:
+                self.on_event(name, data)
+            except Exception:
+                pass  # a broken display must never break the run
 
     def run(self, objective: str, target: str) -> str:
         self.log(f"[DORY] objective: {objective}")
         self.log(f"[DORY] target: {target}\n")
+        self._emit("start", objective=objective, target=target, max_steps=self.max_steps)
 
         for step in range(1, self.max_steps + 1):
+            if self.cancel is not None and self.cancel.is_set():
+                self.log(f"[DORY] step {step}: cancelled.")
+                self._emit("stop", step=step, reason="cancelled", conclusion="")
+                break
+            self._emit("decide", step=step)
             decision = self.brain.decide(objective, self.tools, self.store.items)
+            self._emit("decision", step=step, decision=decision)
 
             if decision.thought:
                 self.log(f"[DORY] step {step} - thinking: {decision.thought}")
@@ -42,17 +65,26 @@ class Agent:
                 # if the store can save a conclusion (e.g. database), hand it over
                 if hasattr(self.store, "set_conclusion"):
                     self.store.set_conclusion(decision.conclusion or decision.reason)
+                self._emit("stop", step=step, reason=decision.reason,
+                           conclusion=decision.conclusion)
                 break
 
             tool = self.tools.get(decision.tool)
             if tool is None:
                 self.log(f"[DORY] step {step}: unknown tool '{decision.tool}', stopping.")
+                self._emit("stop", step=step, reason=f"unknown tool {decision.tool}",
+                           conclusion="")
                 break
 
             extra = f" params={decision.params}" if decision.params else ""
             self.log(f"[DORY] step {step}: using '{tool.name}'{extra} - {decision.reason}")
+            self._emit("execute", step=step, tool=tool.name, params=decision.params,
+                       command=tool.describe_command(target, **decision.params))
             result = tool.run(target, **decision.params)
             ev = self.store.record(tool.name, target, result, decision.params)
             self.log(f"        -> {ev.status}: {result.summary}")
+            self._emit("evidence", step=step, evidence=ev)
 
-        return self.store.report()
+        report = self.store.report()
+        self._emit("end", report=report)
+        return report
