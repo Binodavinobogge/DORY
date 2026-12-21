@@ -1,4 +1,4 @@
-"""Strumento: ricognizione web (HTTP), di sola lettura. Solo stdlib + certifi."""
+"""Tool: read-only web (HTTP) recon. Stdlib + certifi only."""
 from __future__ import annotations
 
 import re
@@ -48,11 +48,11 @@ def _detect_tech(headers: dict[str, str]) -> list[str]:
 
 class WebReconTool(Tool):
     name = "web_recon"
-    description = ("Ricognizione web di sola lettura: GET HTTP a un URL, "
-                   "restituisce stato, header, titolo e tecnologie dedotte.")
+    description = ("Read-only web recon: an HTTP GET to a URL that returns "
+                   "status, headers, title and the technologies it can infer.")
 
     def param_help(self) -> dict[str, str]:
-        return {"timeout": "secondi massimi di attesa (numero, default 10)"}
+        return {"timeout": "max seconds to wait (number, default 10)"}
 
     def run(self, target: str, timeout: Any = 10.0, **params: Any) -> ToolResult:
         try:
@@ -73,17 +73,17 @@ class WebReconTool(Tool):
                     "headers": headers, "title": _extract_title(html),
                     "technologies": _detect_tech(headers),
                 }
-                techs = ", ".join(data["technologies"]) or "nessuna dedotta"
-                summary = (f"HTTP {resp.status} su {resp.geturl()} - "
-                           f"titolo: {data['title'] or 'n/d'} - tecnologie: {techs}")
+                techs = ", ".join(data["technologies"]) or "none detected"
+                summary = (f"HTTP {resp.status} on {resp.geturl()} - "
+                           f"title: {data['title'] or 'n/a'} - technologies: {techs}")
                 return ToolResult(status="ok", summary=summary, data=data)
         except urllib.error.HTTPError as e:
             headers = {k.lower(): v for k, v in e.headers.items()} if e.headers else {}
             data = {"final_url": target, "status_code": e.code, "headers": headers,
                     "title": None, "technologies": _detect_tech(headers)}
             return ToolResult(status="ok",
-                              summary=f"HTTP {e.code} su {target} (risposta d'errore)",
+                              summary=f"HTTP {e.code} on {target} (error response)",
                               data=data)
         except Exception as e:
-            return ToolResult(status="error", summary=f"Impossibile raggiungere {target}",
+            return ToolResult(status="error", summary=f"Could not reach {target}",
                               error=f"{type(e).__name__}: {e}")

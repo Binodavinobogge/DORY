@@ -1,4 +1,4 @@
-"""Il motore della sandbox: sceglie il backend e lancia il comando."""
+"""The sandbox engine: picks the backend and launches the command."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Any
 
-try:  # il modulo resource esiste solo su Unix (Linux/Mac)
+try:  # the resource module only exists on Unix (Linux/Mac)
     import resource
 except ImportError:  # pragma: no cover - Windows
     resource = None  # type: ignore
@@ -15,31 +15,31 @@ except ImportError:  # pragma: no cover - Windows
 
 @dataclass
 class SandboxConfig:
-    """Come vincolare un comando."""
+    """How to constrain a command."""
 
-    allow_network: bool = True        # gli strumenti di rete ne hanno bisogno
-    cpu_seconds: int = 300            # tempo CPU massimo
-    memory_mb: int = 1024            # memoria massima (RLIMIT_AS)
-    max_processes: int = 64          # quanti processi/thread puo' creare
-    file_size_mb: int = 256          # dimensione massima dei file scritti
-    read_only_root: bool = True      # (solo bwrap) filesystem di sistema in sola lettura
-    workdir: str | None = None       # cartella di lavoro scrivibile
+    allow_network: bool = True        # network tools need it
+    cpu_seconds: int = 300            # max CPU time
+    memory_mb: int = 1024            # max memory (RLIMIT_AS)
+    max_processes: int = 64          # how many processes/threads it may create
+    file_size_mb: int = 256          # max size of files written
+    read_only_root: bool = True      # (bwrap only) system filesystem read-only
+    workdir: str | None = None       # writable working directory
 
 
 @dataclass
 class SandboxResult:
-    """Esito dell'esecuzione in sandbox."""
+    """Outcome of a sandboxed run."""
 
     returncode: int
     stdout: str
     stderr: str
-    backend: str                      # quale isolamento e' stato usato davvero
+    backend: str                      # which isolation was actually used
     timed_out: bool = False
     argv: list[str] = field(default_factory=list)
 
 
 def available_backend() -> str:
-    """Il miglior backend disponibile su questa macchina."""
+    """The best backend available on this machine."""
     if shutil.which("bwrap"):
         return "bubblewrap"
     if shutil.which("firejail"):
@@ -50,20 +50,20 @@ def available_backend() -> str:
 
 
 def describe_backend(backend: str | None = None) -> str:
-    """Spiegazione in una riga del livello di isolamento."""
+    """One-line explanation of the isolation level."""
     backend = backend or available_backend()
     return {
-        "bubblewrap": "namespace: filesystem in sola lettura, rete disattivabile (isolamento forte)",
-        "firejail": "sandbox a profili, rete disattivabile (isolamento medio)",
-        "rlimit": "limiti su CPU/memoria/processi/file, nessun isolamento di rete (fallback)",
-        "none": "nessuna sandbox disponibile: esecuzione diretta",
+        "bubblewrap": "namespaces: read-only filesystem, network can be disabled (strong isolation)",
+        "firejail": "profile-based sandbox, network can be disabled (medium isolation)",
+        "rlimit": "caps on CPU/memory/processes/files, no network isolation (fallback)",
+        "none": "no sandbox available: direct execution",
     }.get(backend, backend)
 
 
 def _rlimit_preexec(cfg: SandboxConfig):
-    """Funzione eseguita nel figlio PRIMA del comando: applica i limiti (Unix)."""
+    """Runs in the child BEFORE the command: applies the limits (Unix)."""
     def _apply() -> None:
-        os.setsid()  # sessione separata: un kill non risale al padre
+        os.setsid()  # separate session: a kill does not reach the parent
         if resource is None:
             return
         _set = resource.setrlimit
@@ -74,7 +74,7 @@ def _rlimit_preexec(cfg: SandboxConfig):
             try:
                 _set(resource.RLIMIT_AS, (b, b))
             except (ValueError, OSError):
-                pass  # alcune piattaforme non lo permettono
+                pass  # some platforms do not allow it
         if cfg.max_processes:
             try:
                 _set(resource.RLIMIT_NPROC, (cfg.max_processes, cfg.max_processes))
@@ -87,7 +87,7 @@ def _rlimit_preexec(cfg: SandboxConfig):
 
 
 def _clean_env() -> dict[str, str]:
-    """Ambiente minimo: niente segreti del processo padre dentro la sandbox."""
+    """Minimal environment: none of the parent process's secrets inside the sandbox."""
     keep = {"PATH", "LANG", "LC_ALL", "TERM", "HOME", "TMPDIR"}
     env = {k: v for k, v in os.environ.items() if k in keep}
     env.setdefault("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
@@ -122,10 +122,10 @@ def _firejail_argv(cfg: SandboxConfig, argv: list[str]) -> list[str]:
 
 def run_sandboxed(argv: list[str], cfg: SandboxConfig | None = None,
                   timeout: float = 300.0) -> SandboxResult:
-    """Esegue `argv` (lista di argomenti, MAI shell) nella sandbox migliore.
+    """Runs `argv` (a list of arguments, NEVER a shell) in the best sandbox.
 
-    Restituisce sempre un SandboxResult con il campo `backend` che dice quale
-    isolamento e' stato realmente applicato.
+    Always returns a SandboxResult whose `backend` field says which isolation
+    was actually applied.
     """
     cfg = cfg or SandboxConfig()
     backend = available_backend()
@@ -136,7 +136,7 @@ def run_sandboxed(argv: list[str], cfg: SandboxConfig | None = None,
     elif backend == "firejail":
         full = _firejail_argv(cfg, argv)
         preexec = None
-    else:  # rlimit o none
+    else:  # rlimit or none
         full = argv
         preexec = _rlimit_preexec(cfg) if (resource is not None and os.name != "nt") else None
 
@@ -151,7 +151,7 @@ def run_sandboxed(argv: list[str], cfg: SandboxConfig | None = None,
             returncode=124,
             stdout=e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or ""),
             stderr=(e.stderr.decode() if isinstance(e.stderr, bytes) else (e.stderr or ""))
-                   + f"\n[sandbox] timeout dopo {timeout:.0f}s",
+                   + f"\n[sandbox] timed out after {timeout:.0f}s",
             backend=backend, timed_out=True, argv=full,
         )
     return SandboxResult(

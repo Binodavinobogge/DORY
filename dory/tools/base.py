@@ -1,4 +1,4 @@
-"""Interfaccia comune a tutti gli strumenti di DORY."""
+"""Common interface for every DORY tool."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,7 +7,7 @@ from typing import Any
 
 @dataclass
 class ToolResult:
-    """Il risultato grezzo di uno strumento."""
+    """A tool's raw result."""
 
     status: str
     summary: str
@@ -16,22 +16,22 @@ class ToolResult:
 
 
 class Tool:
-    """Classe base: ogni strumento concreto eredita da qui."""
+    """Base class: every concrete tool inherits from this."""
 
     name: str = "tool"
     description: str = ""
 
     def param_help(self) -> dict[str, str]:
-        """Parametri ammessi: nome -> spiegazione. Vuoto = nessun parametro.
+        """Allowed params: name -> explanation. Empty = no params.
 
-        Serve al cervello LLM per sapere QUALI parametri puo' scegliere.
-        Tutto cio' che non e' elencato qui viene ignorato (sicurezza)."""
+        Tells the LLM brain WHICH params it may pick.
+        Anything not listed here is ignored (safety)."""
         return {}
 
     def param_choices(self) -> dict[str, list[str]]:
-        """Per i parametri con valori FISSI: nome -> valori ammessi.
+        """For params with FIXED values: name -> allowed values.
 
-        Il validatore rifiuta qualsiasi altro valore scelto dall'LLM."""
+        The validator rejects any other value the LLM picks."""
         return {}
 
     def run(self, target: str, **params: Any) -> ToolResult:

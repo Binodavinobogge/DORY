@@ -1,4 +1,4 @@
-"""Test del banner: niente colori fuori dal terminale, fallback ASCII, spegnimento."""
+"""Banner tests: no colors outside a terminal, ASCII fallback, switch-off."""
 from __future__ import annotations
 
 import io
@@ -14,24 +14,24 @@ from dory.banner import render, show_banner
 
 
 class BannerTest(unittest.TestCase):
-    def test_render_contiene_versione_e_avviso(self):
-        txt = render(subtitle="prova")
+    def test_render_contains_version_and_warning(self):
+        txt = render(subtitle="demo")
         self.assertIn(f"v{__version__}", txt)
-        self.assertIn("prova", txt)
+        self.assertIn("demo", txt)
         self.assertIn("authorized", txt)
         self.assertNotIn("\033[", txt)
 
-    def test_versione_ascii_e_davvero_ascii(self):
+    def test_ascii_version_is_really_ascii(self):
         render(unicode=False).encode("ascii")
 
-    def test_stream_non_terminale_niente_colori(self):
+    def test_non_terminal_stream_no_colors(self):
         buf = io.StringIO()
         with mock.patch.dict(os.environ, {"DORY_NO_BANNER": ""}):
             show_banner(stream=buf)
         self.assertIn("██", buf.getvalue())
         self.assertNotIn("\033[", buf.getvalue())
 
-    def test_console_cp1252_usa_ascii(self):
+    def test_cp1252_console_uses_ascii(self):
         raw = io.BytesIO()
         buf = io.TextIOWrapper(raw, encoding="cp1252")
         with mock.patch.dict(os.environ, {"DORY_NO_BANNER": ""}):
@@ -39,7 +39,7 @@ class BannerTest(unittest.TestCase):
         buf.flush()
         self.assertIn(b"|____/", raw.getvalue())
 
-    def test_si_spegne(self):
+    def test_switch_off(self):
         buf = io.StringIO()
         with mock.patch.dict(os.environ, {"DORY_NO_BANNER": "1"}):
             show_banner(stream=buf)

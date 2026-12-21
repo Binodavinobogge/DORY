@@ -1,9 +1,9 @@
-"""Fa girare l'AGENTE con il cervello finto (offline, senza LLM).
+"""Runs the AGENT with the fake brain (offline, no LLM).
 
-Uso:
+Usage:
     python examples/run_agent.py https://example.com
 
-ATTENZIONE: usa SOLO su bersagli che sei autorizzato a testare.
+WARNING: use ONLY on targets you are authorized to test.
 """
 import os
 import sys
@@ -20,20 +20,20 @@ from dory.tools.web_recon import WebReconTool
 def main() -> None:
     show_banner()
     if len(sys.argv) < 2:
-        print("Uso: python examples/run_agent.py <url-o-dominio>")
+        print("Usage: python examples/run_agent.py <url-or-domain>")
         raise SystemExit(1)
     target = sys.argv[1]
 
-    # il "menu'" degli strumenti: nome -> strumento
+    # the tool "menu": name -> tool
     tools = {t.name: t for t in [WebReconTool()]}
 
     brain = FakeBrain()
     store = EvidenceStore()
     agent = Agent(brain, tools, store)
 
-    report = agent.run(objective="Scopri le tecnologie del sito", target=target)
+    report = agent.run(objective="Find out the site's technologies", target=target)
     print(report)
-    print(f"\n[DORY] prove su disco: {store.path}")
+    print(f"\n[DORY] evidence on disk: {store.path}")
 
 
 if __name__ == "__main__":

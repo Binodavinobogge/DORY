@@ -1,7 +1,7 @@
-"""Moduli OFFENSIVI di DORY (opt-in, scope-gated, sandboxed).
+"""DORY's OFFENSIVE modules (opt-in, scope-gated, sandboxed).
 
-Uso consentito SOLO su sistemi di cui hai l'autorizzazione.
-Vedi `guard.py` per i due controlli (opt-in DORY_OFFENSIVE=1 + file di scope).
+Use them ONLY on systems you are authorized to test.
+See `guard.py` for the two checks (opt-in DORY_OFFENSIVE=1 + scope file).
 """
 from .catalog import offensive_tools
 from .guard import Authorization, authorize, load_scope, offensive_enabled

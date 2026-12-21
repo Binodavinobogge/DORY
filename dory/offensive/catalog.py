@@ -1,12 +1,12 @@
-"""Catalogo degli strumenti OFFENSIVI (opt-in, in sandbox).
+"""Catalog of OFFENSIVE tools (opt-in, sandboxed).
 
-Questi strumenti NON stanno nel catalogo normale e NON vengono caricati a meno
-che l'utente non faccia opt-in esplicito (DORY_OFFENSIVE=1) e definisca uno
-scope autorizzato (vedi `guard.py`). Ogni strumento gira dentro la sandbox.
+These tools are NOT in the normal catalog and are NOT loaded unless the user
+explicitly opts in (DORY_OFFENSIVE=1) and defines an authorized scope (see
+`guard.py`). Every tool runs inside the sandbox.
 
-Profili volutamente CONSERVATIVI: servono a verificare, su sistemi autorizzati,
-se una debolezza esiste — non a fare piu' rumore/danno del necessario. Chi vuole
-di piu' puo' aggiungere profili, restando dentro il suo scope.
+Deliberately CONSERVATIVE profiles: they exist to verify, on authorized systems,
+whether a weakness is there - not to make more noise/damage than needed. If you
+want more, add profiles, staying inside your scope.
 """
 from __future__ import annotations
 
@@ -16,36 +16,36 @@ from .base import OffensiveTool
 
 
 def offensive_tools(force: bool = False) -> dict[str, Tool]:
-    """Restituisce i moduli offensivi SOLO se l'opt-in e' attivo.
+    """Returns the offensive modules ONLY if the opt-in is on.
 
-    Con force=False (default) e opt-in spento, ritorna un dizionario vuoto:
-    cosi' un agente autonomo non li vede nemmeno. force=True serve ai test.
+    With force=False (default) and opt-in off, returns an empty dict: that way
+    an autonomous agent doesn't even see them. force=True is for the tests.
     """
     if not force and not guard.offensive_enabled():
         return {}
 
     tools: list[Tool] = [
-        # --- injection SQL (test, non dump di massa) ---
+        # --- SQL injection (testing, not mass dumping) ---
         OffensiveTool(
             "sqlmap", "sqlmap",
-            "Test di SQL injection su un URL (sqlmap). Solo su bersagli nello scope.",
+            "SQL injection testing on a URL (sqlmap). Only on targets in scope.",
             profiles={
-                # rilevamento prudente: una tecnica, livello/rischio minimi, non invasivo
+                # cautious detection: one technique, minimal level/risk, non-invasive
                 "detect": ["-u", "{target}", "--batch", "--level=1", "--risk=1",
                            "--technique=B", "--crawl=0", "--flush-session"],
-                # un filo piu' a fondo, sempre basso rischio
+                # a bit deeper, still low risk
                 "basic": ["-u", "{target}", "--batch", "--level=2", "--risk=1",
                           "--technique=BT", "--crawl=0"],
             },
             default_profile="detect", timeout=600.0),
 
-        # --- brute-force credenziali (richiede liste fornite dall'utente) ---
+        # --- credential brute-force (needs user-supplied lists) ---
         OffensiveTool(
             "hydra", "hydra",
-            "Prova credenziali su un servizio (hydra). Richiede liste in /data "
-            "(users.txt, passwords.txt) montate nella sandbox. Solo scope autorizzato.",
+            "Tries credentials against a service (hydra). Needs lists in /data "
+            "(users.txt, passwords.txt) mounted in the sandbox. Authorized scope only.",
             profiles={
-                # ssh con liste fornite dall'utente, pochi tentativi paralleli
+                # ssh with user-supplied lists, few parallel attempts
                 "ssh": ["-L", "/data/users.txt", "-P", "/data/passwords.txt",
                         "-t", "4", "-f", "ssh://{target}"],
                 "ftp": ["-L", "/data/users.txt", "-P", "/data/passwords.txt",
@@ -53,20 +53,20 @@ def offensive_tools(force: bool = False) -> dict[str, Tool]:
             },
             default_profile="ssh", timeout=600.0),
 
-        # --- test injection di comando (test mirato) ---
+        # --- command injection testing (targeted) ---
         OffensiveTool(
             "commix", "commix",
-            "Test di command injection su un URL (commix). Solo scope autorizzato.",
+            "Command injection testing on a URL (commix). Authorized scope only.",
             profiles={
                 "detect": ["--url={target}", "--batch", "--level=1"],
             },
             default_profile="detect", timeout=600.0),
 
-        # --- scanner vulnerabilita' attivo a template (fuzzing DAST) ---
+        # --- active template vulnerability scanner (DAST fuzzing) ---
         OffensiveTool(
             "nuclei-dast", "nuclei",
-            "Scansione attiva con template fuzzing (nuclei -dast). Piu' invasiva "
-            "della ricognizione: solo scope autorizzato.",
+            "Active scan with fuzzing templates (nuclei -dast). More invasive "
+            "than recon: authorized scope only.",
             profiles={
                 "dast": ["-u", "{target}", "-dast", "-silent", "-rate-limit", "50"],
             },

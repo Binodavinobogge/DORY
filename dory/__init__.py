@@ -1,7 +1,7 @@
-"""DORY — framework di penetration testing guidato da LLM.
+"""DORY - an LLM-driven penetration testing framework.
 
-Uso consentito SOLO su sistemi di cui hai l'autorizzazione esplicita
-(i tuoi, laboratori, CTF, programmi di bug bounty nel loro scope).
+Use it ONLY on systems you are explicitly authorized to test
+(your own, labs, CTFs, bug bounty programs within their scope).
 """
 
 __version__ = "0.1.0"

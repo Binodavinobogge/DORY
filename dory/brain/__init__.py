@@ -1,1 +1,1 @@
-"""Il "cervello" di DORY: decide il prossimo passo. Intercambiabile."""
+"""DORY's "brain": it decides the next step. Swappable."""

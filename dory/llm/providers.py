@@ -1,14 +1,15 @@
-"""I "fornitori" di LLM supportati e i client che ci parlano.
+"""The supported LLM providers and the clients that talk to them.
 
-Esistono due grandi famiglie di API:
+There are two big API families:
 
-1. **OpenAI-compatibile** (`/chat/completions`): la parlano OpenAI e quasi tutti
-   gli altri — Ollama, LM Studio, llama.cpp, vLLM, Groq, OpenRouter, Mistral,
-   DeepSeek, Together, Gemini (endpoint compatibile)... Un solo client le copre.
-2. **Anthropic** (`/v1/messages`): l'API nativa di Claude.
+1. **OpenAI-compatible** (`/chat/completions`): spoken by OpenAI and almost
+   everyone else - Ollama, LM Studio, llama.cpp, vLLM, Groq, OpenRouter,
+   Mistral, DeepSeek, Together, Gemini (compatible endpoint)... One client
+   covers them all.
+2. **Anthropic** (`/v1/messages`): Claude's native API.
 
-Aggiungere un fornitore OpenAI-compatibile = aggiungere UNA voce a `PROVIDERS`.
-Solo libreria standard (urllib): nessuna dipendenza obbligatoria.
+Adding an OpenAI-compatible provider = adding ONE entry to `PROVIDERS`.
+Standard library only (urllib): no required dependencies.
 """
 from __future__ import annotations
 
@@ -25,47 +26,47 @@ from .config import LLMConfig, load_config
 try:
     import certifi
     _SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
-except Exception:  # certifi e' consigliato ma non obbligatorio
+except Exception:  # certifi is recommended but not required
     _SSL_CONTEXT = ssl.create_default_context()
 
 
 class LLMError(RuntimeError):
-    """Errore nel parlare con l'LLM (rete, chiave, modello, risposta strana)."""
+    """Something went wrong talking to the LLM (network, key, model, odd reply)."""
 
 
 @dataclass(frozen=True)
 class Provider:
-    """Scheda di un fornitore: come raggiungerlo e dove trovare la chiave."""
+    """A provider card: how to reach it and where to find the key."""
 
     name: str
-    kind: str                     # "openai" (compatibile) oppure "anthropic"
+    kind: str                     # "openai" (compatible) or "anthropic"
     base_url: str
-    key_env: str | None = None    # variabile d'ambiente con la chiave (se serve)
+    key_env: str | None = None    # environment variable holding the key (if needed)
     default_model: str | None = None
     note: str = ""
 
 
 PROVIDERS: dict[str, Provider] = {p.name: p for p in [
-    # --- locali (gratis, nessuna chiave, i dati restano sul tuo PC) ---
+    # --- local (free, no key, your data stays on your machine) ---
     Provider("lmstudio", "openai", "http://localhost:1234/v1",
              default_model="local-model",
-             note="LM Studio: carica un modello e premi 'Start Server'."),
+             note="LM Studio: load a model and hit 'Start Server'."),
     Provider("ollama", "openai", "http://localhost:11434/v1",
-             note="Ollama: 'ollama pull <modello>' poi usa quel nome come modello."),
+             note="Ollama: 'ollama pull <model>' then use that name as the model."),
     Provider("llamacpp", "openai", "http://localhost:8080/v1",
              default_model="local-model", note="llama.cpp server (llama-server)."),
     Provider("vllm", "openai", "http://localhost:8000/v1", note="vLLM server."),
-    # --- cloud (serve una chiave API) ---
+    # --- cloud (needs an API key) ---
     Provider("anthropic", "anthropic", "https://api.anthropic.com/v1",
              key_env="ANTHROPIC_API_KEY", default_model="claude-sonnet-5-5",
-             note="Claude, API nativa."),
+             note="Claude, native API."),
     Provider("openai", "openai", "https://api.openai.com/v1",
              key_env="OPENAI_API_KEY"),
     Provider("gemini", "openai",
              "https://generativelanguage.googleapis.com/v1beta/openai",
-             key_env="GEMINI_API_KEY", note="Google Gemini, endpoint compatibile OpenAI."),
+             key_env="GEMINI_API_KEY", note="Google Gemini, OpenAI-compatible endpoint."),
     Provider("openrouter", "openai", "https://openrouter.ai/api/v1",
-             key_env="OPENROUTER_API_KEY", note="Centinaia di modelli con una sola chiave."),
+             key_env="OPENROUTER_API_KEY", note="Hundreds of models with a single key."),
     Provider("groq", "openai", "https://api.groq.com/openai/v1",
              key_env="GROQ_API_KEY"),
     Provider("mistral", "openai", "https://api.mistral.ai/v1",
@@ -74,14 +75,14 @@ PROVIDERS: dict[str, Provider] = {p.name: p for p in [
              key_env="DEEPSEEK_API_KEY"),
     Provider("together", "openai", "https://api.together.xyz/v1",
              key_env="TOGETHER_API_KEY"),
-    # --- qualsiasi altro endpoint OpenAI-compatibile: basta dare l'URL ---
+    # --- any other OpenAI-compatible endpoint: just give the URL ---
     Provider("custom", "openai", "", key_env=None,
-             note="Qualsiasi server OpenAI-compatibile: imposta DORY_LLM_URL."),
+             note="Any OpenAI-compatible server: set DORY_LLM_URL."),
 ]}
 
 
 class LLMClient:
-    """Interfaccia comune: un messaggio di sistema + uno utente -> testo."""
+    """Common interface: one system message + one user message -> text."""
 
     def __init__(self, provider: Provider, model: str, base_url: str,
                  api_key: str | None, timeout: float, temperature: float,
@@ -100,7 +101,7 @@ class LLMClient:
     def chat(self, system: str, user: str) -> str:
         raise NotImplementedError
 
-    # --- HTTP POST JSON, con errori spiegati in modo chiaro ---
+    # --- HTTP POST JSON, with errors explained clearly ---
     def _post(self, url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict:
         req = urllib.request.Request(
             url, data=json.dumps(payload).encode("utf-8"),
@@ -111,17 +112,17 @@ class LLMClient:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
-            hint = {401: "chiave API mancante o sbagliata",
-                    403: "accesso negato (chiave/permessi)",
-                    404: "URL o nome del modello sbagliato",
-                    429: "troppe richieste o credito esaurito"}.get(e.code, "")
+            hint = {401: "missing or wrong API key",
+                    403: "access denied (key/permissions)",
+                    404: "wrong URL or model name",
+                    429: "too many requests or out of credit"}.get(e.code, "")
             raise LLMError(f"{self.provider.name}: HTTP {e.code}"
-                           f"{' - ' + hint if hint else ''}. Risposta: {body}") from None
+                           f"{' - ' + hint if hint else ''}. Reply: {body}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise LLMError(f"{self.provider.name}: non riesco a raggiungere {url} "
-                           f"({e}). Il server e' acceso? L'URL e' giusto?") from None
+            raise LLMError(f"{self.provider.name}: can't reach {url} "
+                           f"({e}). Is the server running? Is the URL right?") from None
         except json.JSONDecodeError:
-            raise LLMError(f"{self.provider.name}: la risposta non e' JSON.") from None
+            raise LLMError(f"{self.provider.name}: the reply is not JSON.") from None
 
 
 class OpenAICompatibleClient(LLMClient):
@@ -140,12 +141,12 @@ class OpenAICompatibleClient(LLMClient):
         try:
             return body["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
-            raise LLMError(f"{self.provider.name}: risposta inattesa: "
+            raise LLMError(f"{self.provider.name}: unexpected reply: "
                            f"{json.dumps(body)[:300]}") from None
 
 
 class AnthropicClient(LLMClient):
-    """Claude tramite l'API nativa Messages."""
+    """Claude through the native Messages API."""
 
     API_VERSION = "2023-06-01"
 
@@ -164,37 +165,37 @@ class AnthropicClient(LLMClient):
             return "".join(b.get("text", "") for b in body["content"]
                            if b.get("type") == "text")
         except (KeyError, TypeError):
-            raise LLMError(f"anthropic: risposta inattesa: {json.dumps(body)[:300]}") from None
+            raise LLMError(f"anthropic: unexpected reply: {json.dumps(body)[:300]}") from None
 
 
 _CLIENTS = {"openai": OpenAICompatibleClient, "anthropic": AnthropicClient}
 
 
 def make_client(config: LLMConfig | None = None, **overrides: Any) -> LLMClient:
-    """Crea il client giusto a partire dalla configurazione.
+    """Builds the right client from the config.
 
-    `overrides` (provider, model, base_url, api_key, ...) vincono su tutto il resto.
+    `overrides` (provider, model, base_url, api_key, ...) win over everything else.
     """
     cfg = config or load_config(**overrides)
     provider = PROVIDERS.get(cfg.provider)
     if provider is None:
-        raise LLMError(f"Fornitore sconosciuto '{cfg.provider}'. "
-                       f"Scegli tra: {', '.join(PROVIDERS)}")
+        raise LLMError(f"Unknown provider '{cfg.provider}'. "
+                       f"Pick one of: {', '.join(PROVIDERS)}")
 
     base_url = cfg.base_url or provider.base_url
     if not base_url:
-        raise LLMError(f"'{provider.name}' ha bisogno di un URL: imposta DORY_LLM_URL.")
+        raise LLMError(f"'{provider.name}' needs a URL: set DORY_LLM_URL.")
 
     model = cfg.model or provider.default_model
     if not model:
-        raise LLMError(f"Manca il nome del modello per '{provider.name}': imposta "
-                       f"DORY_LLM_MODEL (es. il nome che trovi sul sito del fornitore "
-                       f"o in 'ollama list').")
+        raise LLMError(f"No model name for '{provider.name}': set "
+                       f"DORY_LLM_MODEL (e.g. the name on the provider's site "
+                       f"or in 'ollama list').")
 
     api_key = cfg.api_key or (os.environ.get(provider.key_env) if provider.key_env else None)
     if provider.key_env and not api_key:
-        raise LLMError(f"Manca la chiave per '{provider.name}': imposta "
-                       f"{provider.key_env} (oppure DORY_LLM_KEY).")
+        raise LLMError(f"No key for '{provider.name}': set "
+                       f"{provider.key_env} (or DORY_LLM_KEY).")
 
     return _CLIENTS[provider.kind](provider, model, base_url, api_key,
                                    cfg.timeout, cfg.temperature, cfg.max_tokens)

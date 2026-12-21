@@ -1,16 +1,16 @@
-"""MULTI-AGENTE: piu' agenti che lavorano in parallelo.
+"""MULTI-AGENT: several agents working in parallel.
 
-Un singolo agente esamina un bersaglio alla volta. Quando i bersagli sono tanti
-(una lista di host, piu' sottodomini...) conviene farli lavorare insieme.
+A single agent looks at one target at a time. When there are many targets
+(a list of hosts, several subdomains...) it pays to run them together.
 
-`MultiAgent` lancia N agenti in parallelo (thread: il lavoro e' quasi tutto
-attesa di rete e di processi esterni, quindi i thread bastano e avanzano).
-Ogni agente ha:
-  - il suo cervello (creato da `brain_factory`, cosi' non condividono stato);
-  - il suo store/run (creato da `store_factory`): se usano lo STESSO database
-    SQLite va bene, ogni run e' separata e il DB e' in modalita' WAL.
+`MultiAgent` launches N agents in parallel (threads: the work is almost all
+waiting on the network and external processes, so threads are plenty).
+Each agent has:
+  - its own brain (built by `brain_factory`, so they don't share state);
+  - its own store/run (built by `store_factory`): using the SAME SQLite
+    database is fine, each run is separate and the DB is in WAL mode.
 
-Alla fine raccoglie un risultato per bersaglio, nell'ordine di partenza.
+In the end it gathers one result per target, in the order they started.
 """
 from __future__ import annotations
 
@@ -25,15 +25,15 @@ from .tools.base import Tool
 
 @dataclass
 class AgentJob:
-    """Un compito: un obiettivo su un bersaglio."""
+    """A job: one objective against one target."""
 
     target: str
-    objective: str = "Ricognizione del bersaglio"
+    objective: str = "Reconnaissance of the target"
 
 
 @dataclass
 class JobResult:
-    """Esito del lavoro di un agente su un bersaglio."""
+    """Outcome of an agent's work on one target."""
 
     target: str
     objective: str
@@ -66,17 +66,17 @@ class MultiAgent:
             report = agent.run(job.objective, job.target)
             return JobResult(target=job.target, objective=job.objective,
                              run_id=run_id, report=report, log="\n".join(lines))
-        except Exception as e:  # un agente che cade non deve fermare gli altri
+        except Exception as e:  # one agent crashing must not stop the others
             return JobResult(target=job.target, objective=job.objective,
                              run_id=run_id, log="\n".join(lines),
                              error=f"{type(e).__name__}: {e}")
 
     def run(self, jobs: list[AgentJob],
             on_done: Callable[[JobResult], None] | None = None) -> list[JobResult]:
-        """Esegue tutti i job in parallelo. Ritorna i risultati in ordine di job.
+        """Runs all jobs in parallel. Returns the results in job order.
 
-        `on_done` (facoltativo) viene chiamato appena un agente finisce, utile per
-        stampare l'avanzamento mentre gli altri lavorano ancora.
+        `on_done` (optional) is called as soon as an agent finishes, handy for
+        printing progress while the others are still working.
         """
         results: dict[int, JobResult] = {}
         with ThreadPoolExecutor(max_workers=self.max_workers) as ex:

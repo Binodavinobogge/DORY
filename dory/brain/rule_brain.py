@@ -1,11 +1,11 @@
-"""Cervello a REGOLE (gratis, nessun LLM, nessuna chiave).
+"""RULE-BASED brain (free, no LLM, no key).
 
-Non e' "intelligenza": sono semplici regole if/else scritte da noi, che
-LEGGONO le prove raccolte e decidono il prossimo passo. Serve a mostrare la
-differenza con uno script fisso: qui la scelta DIPENDE da cosa si e' trovato.
+This isn't "intelligence": just simple if/else rules we wrote that READ the
+evidence collected so far and pick the next step. It shows the difference from
+a fixed script: here the choice DEPENDS on what was found.
 
-Ha la stessa 'forma' degli altri cervelli (metodo decide -> Decision), quindi
-l'agente non cambia di una riga. Un domani lo sostituisci con l'LLM e basta.
+It has the same shape as the other brains (decide -> Decision), so the agent
+doesn't change a single line. Some day you swap it for the LLM and that's it.
 """
 from __future__ import annotations
 
@@ -14,23 +14,23 @@ from .base import Brain, Decision
 
 class RuleBrain(Brain):
     def decide(self, objective: str, tools: dict, evidence: list) -> Decision:
-        gia_fatti = {ev.tool for ev in evidence}
+        done = {ev.tool for ev in evidence}
 
-        # REGOLA 1: si parte sempre dalla ricognizione web (se c'e' e non fatta)
-        if "web_recon" in tools and "web_recon" not in gia_fatti:
+        # RULE 1: always start with web recon (if available and not done)
+        if "web_recon" in tools and "web_recon" not in done:
             return Decision("use_tool", "web_recon",
-                            reason="Prima capisco cos'e': ricognizione web.")
+                            reason="First figure out what it is: web recon.")
 
-        # REGOLA 2: SE la ricognizione ha trovato WordPress E ho wpscan -> usalo
-        testo_prove = " ".join((ev.summary or "").lower() for ev in evidence)
-        if "wordpress" in testo_prove and "wpscan" in tools and "wpscan" not in gia_fatti:
+        # RULE 2: IF recon found WordPress AND wpscan is available -> use it
+        evidence_text = " ".join((ev.summary or "").lower() for ev in evidence)
+        if "wordpress" in evidence_text and "wpscan" in tools and "wpscan" not in done:
             return Decision("use_tool", "wpscan",
-                            reason="Ho visto WordPress: approfondisco con wpscan.")
+                            reason="Spotted WordPress: digging deeper with wpscan.")
 
-        # REGOLA 3: scansione porte con nmap (se c'e' e non fatta)
-        if "nmap" in tools and "nmap" not in gia_fatti:
+        # RULE 3: port scan with nmap (if available and not done)
+        if "nmap" in tools and "nmap" not in done:
             return Decision("use_tool", "nmap",
-                            reason="Controllo le porte aperte con nmap.")
+                            reason="Checking open ports with nmap.")
 
-        # REGOLA 4: non c'e' altro di utile da fare -> stop
-        return Decision("stop", reason="Ricognizione di base completata.")
+        # RULE 4: nothing else useful to do -> stop
+        return Decision("stop", reason="Basic recon complete.")

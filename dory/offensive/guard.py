@@ -1,19 +1,18 @@
-"""Il "guardiano" dei moduli offensivi.
+"""The "guard" for the offensive modules.
 
-I moduli offensivi (brute-force, injection) possono fare danni e sono legittimi
-SOLO su sistemi di cui hai l'autorizzazione scritta. Per questo non partono mai
-da soli: devono superare DUE controlli, entrambi nel CODICE (non nel prompt).
+Offensive modules (brute-force, injection) can do damage and are only
+legitimate on systems you have WRITTEN authorization for. That's why they never
+start on their own: they must pass TWO checks, both in the CODE (not the prompt).
 
-1. OPT-IN esplicito: la variabile d'ambiente DORY_OFFENSIVE deve valere "1".
-   Senza, i moduli offensivi non vengono nemmeno caricati nel catalogo.
+1. Explicit OPT-IN: the DORY_OFFENSIVE environment variable must be "1".
+   Without it, the offensive modules aren't even loaded into the catalog.
 
-2. SCOPE (ambito autorizzato): il bersaglio deve comparire in un file di scope
-   (DORY_SCOPE_FILE, default `dory-scope.txt`): una riga per host o dominio
-   autorizzato. Se il bersaglio non e' in lista, lo strumento si RIFIUTA di
-   partire. Questo imita la regola d'oro del pentest: non tocchi nulla fuori
-   dall'ambito concordato.
+2. SCOPE (authorized scope): the target must appear in a scope file
+   (DORY_SCOPE_FILE, default `dory-scope.txt`): one line per authorized host or
+   domain. If the target isn't listed, the tool REFUSES to run. This mirrors the
+   golden rule of pentesting: don't touch anything outside the agreed scope.
 
-Questo file NON serve a eludere controlli: serve a imporne uno.
+This file is NOT meant to bypass controls: it exists to enforce one.
 """
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ from urllib.parse import urlparse
 
 
 def offensive_enabled() -> bool:
-    """True solo se l'utente ha fatto opt-in esplicito."""
+    """True only if the user explicitly opted in."""
     return os.environ.get("DORY_OFFENSIVE", "").strip() in {"1", "true", "yes", "on"}
 
 
@@ -33,20 +32,20 @@ def scope_file_path() -> str:
 
 
 def _host_of(target: str) -> str:
-    """Estrae l'host puro da un bersaglio (url, host:porta, host)."""
+    """Extracts the bare host from a target (url, host:port, host)."""
     t = (target or "").strip()
     if "://" in t:
         t = urlparse(t).hostname or ""
     else:
         t = t.split("/")[0]
-        # togli la porta ma non rompere gli IPv6 tra parentesi
+        # drop the port but do not break bracketed IPv6
         if t.count(":") == 1 and "]" not in t:
             t = t.split(":")[0]
     return t.strip("[]").lower()
 
 
 def load_scope(path: str | None = None) -> list[str]:
-    """Legge le voci di scope (ignora righe vuote e commenti con #)."""
+    """Reads the scope entries (ignores blank lines and # comments)."""
     path = path or scope_file_path()
     if not os.path.exists(path):
         return []
@@ -60,17 +59,17 @@ def load_scope(path: str | None = None) -> list[str]:
 
 
 def _match(host: str, entry: str) -> bool:
-    """host rientra nella voce di scope?
+    """does host fall within the scope entry?
 
-    - uguaglianza esatta (host o IP);
-    - sottodominio: host termina con '.' + dominio (es. api.esempio.it in esempio.it);
-    - rete CIDR: l'IP dell'host dentro il range (es. 10.0.0.0/24).
+    - exact match (host or IP);
+    - subdomain: host ends with '.' + domain (e.g. api.example.com in example.com);
+    - CIDR network: the host's IP inside the range (e.g. 10.0.0.0/24).
     """
     if host == entry:
         return True
     if host.endswith("." + entry):
         return True
-    if "/" in entry:  # possibile CIDR
+    if "/" in entry:  # possibly a CIDR
         try:
             net = ipaddress.ip_network(entry, strict=False)
             return ipaddress.ip_address(host) in net
@@ -86,21 +85,21 @@ class Authorization:
 
 
 def authorize(target: str, scope_path: str | None = None) -> Authorization:
-    """Decide se un bersaglio e' autorizzato per i moduli offensivi."""
+    """Decides whether a target is authorized for the offensive modules."""
     if not offensive_enabled():
         return Authorization(False,
-            "moduli offensivi disattivati (imposta DORY_OFFENSIVE=1 per abilitarli, "
-            "solo su sistemi autorizzati)")
+            "offensive modules are off (set DORY_OFFENSIVE=1 to enable them, "
+            "only on authorized systems)")
     host = _host_of(target)
     if not host:
-        return Authorization(False, f"bersaglio non valido: '{target}'")
+        return Authorization(False, f"invalid target: '{target}'")
     scope = load_scope(scope_path)
     if not scope:
         return Authorization(False,
-            f"nessuno scope autorizzato: crea '{scope_file_path()}' con gli host "
-            "di cui hai l'autorizzazione (una riga per host/dominio/CIDR)")
+            f"no authorized scope: create '{scope_file_path()}' with the hosts "
+            "you are authorized for (one line per host/domain/CIDR)")
     for entry in scope:
         if _match(host, entry):
-            return Authorization(True, f"'{host}' autorizzato dallo scope ('{entry}')")
+            return Authorization(True, f"'{host}' authorized by scope ('{entry}')")
     return Authorization(False,
-        f"'{host}' NON e' nello scope autorizzato ({scope_file_path()}): rifiuto")
+        f"'{host}' is NOT in the authorized scope ({scope_file_path()}): refusing")

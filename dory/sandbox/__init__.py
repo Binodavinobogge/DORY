@@ -1,18 +1,19 @@
-"""Sandbox di DORY: eseguire comandi con meno privilegi possibili.
+"""DORY's sandbox: run commands with as few privileges as possible.
 
-ARTEX isola ogni strumento (landlock/container). Qui facciamo una cosa simile e
-PORTATILE: `run_sandboxed()` sceglie da solo il miglior isolamento disponibile
-sulla macchina e dice sempre QUALE livello ha usato (niente finta sicurezza).
+ARTEX isolates every tool (landlock/containers). We do something similar but
+PORTABLE: `run_sandboxed()` picks the best isolation available on the machine
+and always tells you WHICH level it used (no fake security).
 
-Scala di isolamento (dal piu' forte al piu' debole):
-  1. bubblewrap (`bwrap`)  — namespace: filesystem in sola lettura, /tmp usa e
-     getta, rete disattivabile. E' l'isolamento vero.
-  2. firejail               — sandbox a profili, rete disattivabile.
-  3. rlimit (fallback)      — nessun namespace: limitiamo CPU, memoria, numero di
-     processi e dimensione dei file (modulo `resource`, solo Unix), piu' ambiente
-     ripulito e sessione separata. Meglio di niente, ma NON isola la rete.
+Isolation levels (strongest to weakest):
+  1. bubblewrap (`bwrap`)  - namespaces: read-only filesystem, throwaway /tmp,
+     network can be turned off. This is real isolation.
+  2. firejail               - profile-based sandbox, network can be turned off.
+  3. rlimit (fallback)      - no namespaces: we cap CPU, memory, number of
+     processes and file size (`resource` module, Unix only), plus a cleaned
+     environment and a separate session. Better than nothing, but it does NOT
+     isolate the network.
 
-Gli strumenti OFFENSIVI (brute-force, injection) devono passare SEMPRE da qui.
+OFFENSIVE tools (brute-force, injection) must ALWAYS go through here.
 """
 from .runner import (
     SandboxConfig,

@@ -1,8 +1,8 @@
-"""L'AGENTE: il ciclo cervello + strumenti + prove.
+"""The AGENT: the brain + tools + evidence loop.
 
-Ad ogni passo: chiede al cervello il prossimo passo (con il suo ragionamento),
-esegue lo strumento scelto, salva la prova. Si ferma quando il cervello dice
-"stop" (con una conclusione) o al limite di passi.
+Each step: ask the brain for the next move (with its reasoning), run the
+chosen tool, save the evidence. Stops when the brain says "stop" (with a
+conclusion) or when it hits the step limit.
 """
 from __future__ import annotations
 
@@ -21,36 +21,36 @@ class Agent:
         self.tools = tools
         self.store = store
         self.max_steps = max_steps
-        # `log` permette di dirottare l'output (es. multi-agente: un buffer per
-        # agente, cosi' le righe non si mescolano). Default: stampa a schermo.
+        # `log` lets you redirect the output (e.g. multi-agent: one buffer per
+        # agent so lines don't get mixed up). Default: print to screen.
         self.log = log
 
     def run(self, objective: str, target: str) -> str:
-        self.log(f"[DORY] obiettivo: {objective}")
-        self.log(f"[DORY] bersaglio: {target}\n")
+        self.log(f"[DORY] objective: {objective}")
+        self.log(f"[DORY] target: {target}\n")
 
-        for passo in range(1, self.max_steps + 1):
+        for step in range(1, self.max_steps + 1):
             decision = self.brain.decide(objective, self.tools, self.store.items)
 
             if decision.thought:
-                self.log(f"[DORY] passo {passo} - ragiono: {decision.thought}")
+                self.log(f"[DORY] step {step} - thinking: {decision.thought}")
 
             if decision.action == "stop":
-                self.log(f"[DORY] passo {passo}: STOP - {decision.reason}")
+                self.log(f"[DORY] step {step}: STOP - {decision.reason}")
                 if decision.conclusion:
-                    self.log(f"[DORY] conclusione: {decision.conclusion}")
-                # se lo store sa salvare una conclusione (es. database), gliela diamo
+                    self.log(f"[DORY] conclusion: {decision.conclusion}")
+                # if the store can save a conclusion (e.g. database), hand it over
                 if hasattr(self.store, "set_conclusion"):
                     self.store.set_conclusion(decision.conclusion or decision.reason)
                 break
 
             tool = self.tools.get(decision.tool)
             if tool is None:
-                self.log(f"[DORY] passo {passo}: strumento sconosciuto '{decision.tool}', mi fermo.")
+                self.log(f"[DORY] step {step}: unknown tool '{decision.tool}', stopping.")
                 break
 
             extra = f" params={decision.params}" if decision.params else ""
-            self.log(f"[DORY] passo {passo}: uso '{tool.name}'{extra} - {decision.reason}")
+            self.log(f"[DORY] step {step}: using '{tool.name}'{extra} - {decision.reason}")
             result = tool.run(target, **decision.params)
             ev = self.store.record(tool.name, target, result, decision.params)
             self.log(f"        -> {ev.status}: {result.summary}")

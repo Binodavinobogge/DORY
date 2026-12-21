@@ -1,7 +1,7 @@
-"""La "forma" comune a ogni cervello (finto, a regole, o LLM vero).
+"""The shape every brain shares (fake, rule-based or a real LLM).
 
-Un cervello riceve: obiettivo, menu' strumenti, prove raccolte. Risponde con
-UNA decisione: quale strumento usare (con quali parametri), oppure fermarsi.
+A brain gets: the objective, the tool menu, the evidence collected so far.
+It answers with ONE decision: which tool to use (with which params), or stop.
 """
 from __future__ import annotations
 
@@ -11,18 +11,18 @@ from typing import Any
 
 @dataclass
 class Decision:
-    """La decisione del cervello per il prossimo passo."""
+    """What the brain wants to do next."""
 
-    action: str                 # "use_tool" oppure "stop"
-    tool: str | None = None     # quale strumento (se use_tool)
-    params: dict[str, Any] = field(default_factory=dict)  # parametri per lo strumento
-    reason: str = ""            # motivo breve
-    thought: str = ""           # ragionamento esteso del cervello (ReAct)
-    conclusion: str = ""        # conclusione finale, quando action == "stop"
+    action: str                 # "use_tool" or "stop"
+    tool: str | None = None     # which tool (when use_tool)
+    params: dict[str, Any] = field(default_factory=dict)  # params for the tool
+    reason: str = ""            # short reason
+    thought: str = ""           # the brain's longer reasoning (ReAct)
+    conclusion: str = ""        # final conclusion, when action == "stop"
 
 
 class Brain:
-    """Classe base: ogni cervello concreto eredita da qui."""
+    """Base class: every concrete brain inherits from this."""
 
     def decide(self, objective: str, tools: dict, evidence: list) -> Decision:
         raise NotImplementedError

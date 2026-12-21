@@ -1,21 +1,21 @@
-"""Database delle PROVE (SQLite) — alternativa ai file JSONL.
+"""EVIDENCE database (SQLite) - an alternative to the JSONL files.
 
-Finora ogni run salvava le prove in `evidence/<run>/evidence.jsonl`: ottimo per
-ispezionare a mano, ma scomodo da interrogare ("dammi tutte le run su X",
-"quante prove in errore?") e da condividere fra piu' agenti che lavorano in
-parallelo.
+So far each run saved its evidence in `evidence/<run>/evidence.jsonl`: great for
+inspecting by hand, but awkward to query ("give me every run on X", "how many
+failed pieces of evidence?") and to share between several agents working in
+parallel.
 
-Questo modulo mette le stesse prove in un database SQLite (incluso in Python,
-nessuna dipendenza). `SqliteEvidenceStore` ha la STESSA interfaccia di
-`EvidenceStore` (`record`, `items`, `report`), quindi l'agente non cambia: gli
-basta ricevere questo store al posto dell'altro.
+This module puts the same evidence in a SQLite database (bundled with Python,
+no dependency). `SqliteEvidenceStore` has the SAME interface as `EvidenceStore`
+(`record`, `items`, `report`), so the agent doesn't change: it just gets this
+store instead of the other one.
 
-Due tabelle:
-  - `runs`     una riga per sessione (obiettivo, bersaglio, inizio/fine, conclusione);
-  - `evidence` una riga per prova, collegata alla run.
+Two tables:
+  - `runs`     one row per session (objective, target, start/end, conclusion);
+  - `evidence` one row per piece of evidence, linked to the run.
 
-E' sicuro anche con piu' agenti in parallelo: modalita' WAL + un piccolo lock +
-una connessione per operazione.
+It's safe with several agents in parallel too: WAL mode + a small lock + one
+connection per operation.
 """
 from __future__ import annotations
 
@@ -56,22 +56,22 @@ CREATE INDEX IF NOT EXISTS idx_evidence_run ON evidence(run_id);
 
 
 def connect(db_path: str) -> sqlite3.Connection:
-    """Apre il database (lo crea se non esiste) con impostazioni robuste."""
+    """Opens the database (creating it if missing) with robust settings."""
     directory = os.path.dirname(os.path.abspath(db_path))
     os.makedirs(directory, exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=30.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")       # piu' agenti possono scrivere
-    conn.execute("PRAGMA busy_timeout=30000;")     # aspetta invece di fallire
+    conn.execute("PRAGMA journal_mode=WAL;")       # several agents can write
+    conn.execute("PRAGMA busy_timeout=30000;")     # wait instead of failing
     conn.executescript(SCHEMA)
     return conn
 
 
 class SqliteEvidenceStore:
-    """Raccoglie le prove di una run e le salva in SQLite.
+    """Collects a run's evidence and saves it in SQLite.
 
-    Interfaccia identica a EvidenceStore: `record(...)`, `.items`, `.report()`.
-    In piu': registra i metadati della run e permette di salvare la conclusione.
+    Same interface as EvidenceStore: `record(...)`, `.items`, `.report()`.
+    Plus: it records the run's metadata and lets you save the conclusion.
     """
 
     def __init__(self, db_path: str = "dory.db", run_id: str | None = None,
@@ -96,7 +96,7 @@ class SqliteEvidenceStore:
 
     def record(self, tool: str, target: str, result: ToolResult,
                params: dict[str, Any] | None = None) -> Evidence:
-        """Trasforma il risultato di uno strumento in una prova e la salva."""
+        """Turns a tool result into evidence and saves it."""
         ev = Evidence(
             tool=tool, target=target, status=result.status,
             summary=result.summary, params=params or {},
@@ -120,7 +120,7 @@ class SqliteEvidenceStore:
         return ev
 
     def set_conclusion(self, conclusion: str) -> None:
-        """Salva la conclusione finale e l'ora di fine della run."""
+        """Saves the final conclusion and the run's finish time."""
         with self._lock:
             conn = connect(self.db_path)
             try:
@@ -133,22 +133,22 @@ class SqliteEvidenceStore:
                 conn.close()
 
     def report(self) -> str:
-        """Mini-report testuale (stesso formato dell'EvidenceStore JSONL)."""
-        lines = [f"# Report DORY - run {self.run_id}", "",
-                 f"Prove raccolte: {len(self.items)}", ""]
+        """Short text report (same format as the JSONL EvidenceStore)."""
+        lines = [f"# DORY report - run {self.run_id}", "",
+                 f"Evidence collected: {len(self.items)}", ""]
         for ev in self.items:
             mark = "[OK]" if ev.status == "ok" else "[XX]"
             lines.append(f"{mark} [{ev.timestamp}] {ev.tool} -> {ev.target}")
             lines.append(f"    {ev.summary}")
             if ev.error:
-                lines.append(f"    errore: {ev.error}")
+                lines.append(f"    error: {ev.error}")
         return "\n".join(lines)
 
 
-# ----------------------- lettura / interrogazione -----------------------
+# ----------------------- reading / querying -----------------------
 
 def list_runs(db_path: str) -> list[dict[str, Any]]:
-    """Elenca le run (piu' recenti prima) con il conteggio delle prove."""
+    """Lists the runs (most recent first) with the evidence counts."""
     conn = connect(db_path)
     try:
         rows = conn.execute(
@@ -172,10 +172,10 @@ def get_run(db_path: str, run_id: str) -> dict[str, Any] | None:
 
 
 def load_evidence(db_path: str, run_id: str) -> list[dict[str, Any]]:
-    """Legge le prove di una run come dizionari (params/data gia' deserializzati).
+    """Reads a run's evidence as dicts (params/data already deserialized).
 
-    Il formato combacia con quello letto dai file JSONL, cosi' lo stesso
-    generatore di report (`report.build_markdown`) funziona identico.
+    The format matches what's read from the JSONL files, so the same report
+    generator (`report.build_markdown`) works identically.
     """
     conn = connect(db_path)
     try:
@@ -194,7 +194,7 @@ def load_evidence(db_path: str, run_id: str) -> list[dict[str, Any]]:
 
 
 def import_jsonl(db_path: str, run_dir: str) -> str:
-    """Importa una vecchia run JSONL (`evidence/<run>/evidence.jsonl`) nel database."""
+    """Imports an old JSONL run (`evidence/<run>/evidence.jsonl`) into the database."""
     run_id = os.path.basename(run_dir.rstrip("/\\"))
     path = os.path.join(run_dir, "evidence.jsonl")
     conn = connect(db_path)

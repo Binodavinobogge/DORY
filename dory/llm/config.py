@@ -1,15 +1,15 @@
-"""Configurazione dell'LLM: chi scegli e come raggiungerlo.
+"""LLM config: which one you pick and how to reach it.
 
-Ordine di priorita' (vince il primo che c'e'):
-  1. argomenti passati nel codice / da riga di comando
-  2. variabili d'ambiente DORY_LLM_*
-  3. file `dory-llm.json` (nella cartella corrente, o indicato da DORY_LLM_CONFIG)
-  4. valori di default (LM Studio locale)
+Priority order (the first one present wins):
+  1. arguments passed in code / on the command line
+  2. DORY_LLM_* environment variables
+  3. a `dory-llm.json` file (in the current folder, or the one in DORY_LLM_CONFIG)
+  4. defaults (local LM Studio)
 
-Esempio di `dory-llm.json`:
+Example `dory-llm.json`:
     {"provider": "ollama", "model": "llama3.1"}
 
-NON mettere chiavi API nel file se lo pubblichi: usa le variabili d'ambiente.
+DON'T put API keys in the file if you publish it: use environment variables.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def _read_file() -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     if not isinstance(data, dict):
-        raise ValueError(f"{path}: deve contenere un oggetto JSON")
+        raise ValueError(f"{path}: must contain a JSON object")
     return data
 
 
@@ -68,7 +68,7 @@ def load_config(**overrides: Any) -> LLMConfig:
             elif key == "provider":
                 value = str(value).strip().lower()
             setattr(cfg, key, value)
-    # se l'utente da' solo un URL, lo trattiamo come endpoint OpenAI-compatibile
+    # if the user only gives a URL, treat it as an OpenAI-compatible endpoint
     if cfg.base_url and "provider" not in {k for layer in layers for k in layer}:
         cfg.provider = "custom"
     return cfg

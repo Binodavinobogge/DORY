@@ -1,9 +1,9 @@
-"""Cervello FINTO (offline): nessun LLM, nessuna chiave API.
+"""FAKE brain (offline): no LLM, no API key.
 
-Segue la stessa 'forma' di un cervello vero, ma con una regola semplice
-scritta da noi: prova ogni strumento disponibile una volta, poi si ferma.
-Serve a far girare e capire il CICLO dell'agente senza dipendere da nulla.
-Piu' avanti lo sostituiremo con un cervello LLM: cambia solo questa classe.
+Same shape as a real brain, but with one simple rule we wrote ourselves:
+try every available tool once, then stop. It lets you run and understand the
+agent LOOP without depending on anything. Swap it for an LLM brain later:
+only this class changes.
 """
 from __future__ import annotations
 
@@ -12,20 +12,20 @@ from .base import Brain, Decision
 
 class FakeBrain(Brain):
     def decide(self, objective: str, tools: dict, evidence: list) -> Decision:
-        # quali strumenti ho gia' usato? (li leggo dalle prove raccolte)
-        gia_usati = {ev.tool for ev in evidence}
+        # which tools did I already use? (read them from the evidence)
+        already_used = {ev.tool for ev in evidence}
 
-        # il primo strumento disponibile che non ho ancora usato -> usalo
-        for nome_tool in tools:
-            if nome_tool not in gia_usati:
+        # first available tool I haven't used yet -> use it
+        for tool_name in tools:
+            if tool_name not in already_used:
                 return Decision(
                     action="use_tool",
-                    tool=nome_tool,
-                    reason=f"Non ho ancora provato '{nome_tool}', lo uso per l'obiettivo.",
+                    tool=tool_name,
+                    reason=f"Haven't tried '{tool_name}' yet, using it for the objective.",
                 )
 
-        # ho usato tutto -> ho finito
+        # used everything -> done
         return Decision(
             action="stop",
-            reason="Ho usato tutti gli strumenti disponibili.",
+            reason="Used every available tool.",
         )

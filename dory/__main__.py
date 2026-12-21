@@ -1,8 +1,8 @@
-"""python -m dory  ->  banner + menu interattivo.
+"""python -m dory  ->  banner + interactive menu.
 
-Da terminale appare un menu numerato: scrivi il numero e premi invio.
-Se l'input non e' un terminale (script, CI, pipe) oppure con DORY_NO_MENU=1
-stampa solo il banner e l'elenco dei comandi, come prima, e finisce.
+In a terminal a numbered menu shows up: type the number and press enter.
+If the input isn't a terminal (script, CI, pipe), or with DORY_NO_MENU=1, it
+just prints the banner and the list of commands, like before, and exits.
 """
 from __future__ import annotations
 
@@ -30,16 +30,16 @@ COMANDI = """\
 
 DB_PATH = "dory.db"
 
-# bersaglio: host, IP o URL. niente spazi ne' caratteri da shell.
+# target: host, IP or URL. no spaces or shell characters.
 _TARGET_RE = re.compile(r"^[A-Za-z0-9._:/\-\[\]%?=&#~@+]{1,300}$")
 
 
 class _Esci(Exception):
-    """L'utente vuole chiudere DORY (0, 'q', Ctrl+D)."""
+    """The user wants to quit DORY (0, 'q', Ctrl+D)."""
 
 
 def valid_target(text: str) -> bool:
-    """True se sembra un host / IP / URL ragionevole."""
+    """True if it looks like a reasonable host / IP / URL."""
     t = text.strip()
     if not t or not _TARGET_RE.match(t):
         return False
@@ -54,7 +54,7 @@ class Voce:
 
 
 class Menu:
-    """Menu numerato. input/output si possono sostituire (cosi' si testa)."""
+    """Numbered menu. input/output can be swapped (so it can be tested)."""
 
     def __init__(self, input_fn: Callable[[str], str] = input,
                  out: Optional[Callable[[str], None]] = None,
@@ -62,7 +62,7 @@ class Menu:
         self._input = input_fn
         self._out = out or (lambda s: print(s, flush=True))
         self.color = color
-        self.unicode = unicode  # False: cornice tutta ASCII (vecchie console)
+        self.unicode = unicode  # False: all-ASCII frame (old consoles)
         self.voci = [
             Voce("1", "agent, fake brain     (offline, free)", _azione_fake),
             Voce("2", "agent, rule-based     (free, more tools)", _azione_regole),
@@ -93,7 +93,7 @@ class Menu:
         return self.ask(f"  {question} [y/N] ").lower() in ("y", "yes", "s", "si", "sì")
 
     def ask_target(self, hint: str = "e.g. scanme.nmap.org") -> Optional[str]:
-        """Chiede il bersaglio e la conferma di autorizzazione. None = annullato."""
+        """Asks for the target and the authorization confirmation. None = cancelled."""
         for _ in range(3):
             t = self.ask(f"  target ({hint}, enter to cancel): ")
             if not t:
@@ -127,7 +127,7 @@ class Menu:
         return {v.key for v in self.voci} - {"0"}
 
     def run_once(self, choice: str) -> None:
-        """Esegue una scelta. Ctrl+C durante un'azione riporta al menu."""
+        """Runs a choice. Ctrl+C during an action goes back to the menu."""
         choice = choice.strip().lower()
         if choice in ("q", "quit", "exit", "esci"):
             choice = "0"
@@ -141,7 +141,7 @@ class Menu:
             raise
         except KeyboardInterrupt:
             self.say("\n  interrupted, back to the menu.")
-        except Exception as e:  # un'azione rotta non deve chiudere DORY
+        except Exception as e:  # a broken action must not close DORY
             self.say(self.paint(RED, f"  error: {e}"))
 
     def loop(self) -> None:

@@ -1,13 +1,13 @@
-"""Banner che DORY stampa quando parte da terminale.
+"""Banner DORY prints when it starts in a terminal.
 
     from dory.banner import show_banner
-    show_banner()                 # banner completo
-    show_banner(subtitle="agente LLM")
+    show_banner()                 # full banner
+    show_banner(subtitle="LLM agent")
 
-Si spegne con DORY_NO_BANNER=1. I colori si spengono da soli se l'output
-non e' un terminale, oppure con NO_COLOR=1 (https://no-color.org).
-Se il terminale non regge i caratteri Unicode (vecchie console Windows
-con cp1252) usa una versione tutta ASCII invece di andare in errore.
+Turn it off with DORY_NO_BANNER=1. Colors turn off on their own if the output
+isn't a terminal, or with NO_COLOR=1 (https://no-color.org).
+If the terminal can't handle Unicode characters (old Windows consoles on
+cp1252) it uses an all-ASCII version instead of erroring out.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typing import Optional, TextIO
 
 from . import __version__
 
-# stessi colori del README: ciano 00ffd5, verde 39ff14, rosso ff0033
+# same colors as the README: cyan 00ffd5, green 39ff14, red ff0033
 CYAN = "\033[38;2;0;255;213m"
 GREEN = "\033[38;2;57;255;20m"
 RED = "\033[38;2;255;0;51m"
@@ -42,7 +42,7 @@ _LOGO_ASCII = [
     "                            ",
 ]
 
-# pesciolino generico, disegnato a mano (nessun personaggio)
+# generic little fish, hand-drawn (no character)
 _FISH = [
     "             o    ",
     "   |\\    .-'''-. o ",
@@ -57,7 +57,7 @@ _WARNING = "[!] only on systems you own or are authorized to test"
 
 
 def _enable_windows_ansi() -> bool:
-    """Accende le sequenze ANSI sulla console di Windows 10+."""
+    """Turns on ANSI sequences on the Windows 10+ console."""
     try:
         import ctypes
 
@@ -95,7 +95,7 @@ def _can_encode(text: str, stream: TextIO) -> bool:
 
 def render(subtitle: Optional[str] = None, color: bool = False,
            unicode: bool = True) -> str:
-    """Costruisce il banner come stringa (utile anche nei test)."""
+    """Builds the banner as a string (handy in tests too)."""
     logo = _LOGO if unicode else _LOGO_ASCII
     width = max(len(line) for line in logo)
 
@@ -117,7 +117,7 @@ def render(subtitle: Optional[str] = None, color: bool = False,
 
 def show_banner(subtitle: Optional[str] = None,
                 stream: Optional[TextIO] = None) -> None:
-    """Stampa il banner, se non e' stato disattivato con DORY_NO_BANNER."""
+    """Prints the banner, unless it was disabled with DORY_NO_BANNER."""
     if os.environ.get("DORY_NO_BANNER", "").strip() not in ("", "0"):
         return
     out = stream if stream is not None else sys.stdout
@@ -126,7 +126,7 @@ def show_banner(subtitle: Optional[str] = None,
     try:
         print(text, file=out)
     except (UnicodeEncodeError, OSError):
-        pass  # il banner non deve mai bloccare DORY
+        pass  # the banner must never block DORY
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Test del menu interattivo di python -m dory."""
+"""Tests for the interactive menu of python -m dory."""
 from __future__ import annotations
 
 import io
@@ -16,7 +16,7 @@ from dory.tools.base import ToolResult
 
 
 def fake_menu(*answers):
-    """Menu che legge le risposte da una lista e scrive in una lista."""
+    """A menu that reads answers from a list and writes to a list."""
     it = iter(answers)
     out: list[str] = []
 
@@ -31,11 +31,11 @@ def fake_menu(*answers):
 
 
 class TargetTest(unittest.TestCase):
-    def test_bersagli_validi(self):
+    def test_valid_targets(self):
         for t in ("scanme.nmap.org", "127.0.0.1", "https://example.com/a?b=1", "[::1]:8080"):
             self.assertTrue(cli.valid_target(t), t)
 
-    def test_bersagli_non_validi(self):
+    def test_invalid_targets(self):
         for t in ("", "   ", "ciao mondo", "a;rm -rf", "$(id)", "a|b", "...", "x" * 400):
             self.assertFalse(cli.valid_target(t), t)
 
@@ -49,37 +49,37 @@ class MenuTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.addCleanup(self.tmp.cleanup)
 
-    def test_scelta_non_valida_non_esplode(self):
+    def test_invalid_choice_does_not_crash(self):
         m, out = fake_menu()
         m.run_once("42")
         self.assertTrue(any("not a valid choice" in s for s in out))
 
-    def test_zero_e_q_escono(self):
+    def test_zero_and_q_exit(self):
         for scelta in ("0", "q", "esci"):
             m, _ = fake_menu()
             with self.assertRaises(cli._Esci):
                 m.run_once(scelta)
 
-    def test_ctrl_d_chiude_il_loop(self):
-        m, _ = fake_menu()  # nessuna risposta -> EOFError al primo prompt
+    def test_ctrl_d_closes_the_loop(self):
+        m, _ = fake_menu()  # no answer -> EOFError at the first prompt
         with self.assertRaises(cli._Esci):
             m.loop()
 
-    def test_senza_conferma_non_parte_niente(self):
+    def test_no_confirmation_runs_nothing(self):
         m, out = fake_menu("example.com", "n")
         with mock.patch("dory.tools.web_recon.WebReconTool.run") as run:
             m.run_once("1")
         run.assert_not_called()
         self.assertFalse(os.path.exists(self.db))
 
-    def test_bersaglio_sbagliato_tre_volte_torna_al_menu(self):
+    def test_bad_target_three_times_returns_to_menu(self):
         m, out = fake_menu("a b", "a;b", "$(x)")
         with mock.patch("dory.tools.web_recon.WebReconTool.run") as run:
             m.run_once("1")
         run.assert_not_called()
         self.assertTrue(any("too many attempts" in s for s in out))
 
-    def test_agente_finto_salva_nel_db_e_fa_il_report(self):
+    def test_fake_agent_saves_to_db_and_makes_report(self):
         finto = ToolResult(status="ok", summary="HTTP 200, nginx", data={})
         m, out = fake_menu("example.com", "y")
         with mock.patch("dory.tools.web_recon.WebReconTool.run", return_value=finto) as run:
@@ -101,32 +101,32 @@ class MenuTest(unittest.TestCase):
         finally:
             os.chdir(cwd)
 
-    def test_un_azione_che_si_rompe_non_chiude_dory(self):
+    def test_a_broken_action_does_not_close_dory(self):
         m, out = fake_menu()
         with mock.patch.object(m.voci[4], "action", side_effect=RuntimeError("boom")):
             m.run_once("5")
         self.assertTrue(any("boom" in s for s in out))
 
-    def test_ctrl_c_in_un_azione_torna_al_menu(self):
+    def test_ctrl_c_in_an_action_returns_to_menu(self):
         m, out = fake_menu()
         with mock.patch.object(m.voci[4], "action", side_effect=KeyboardInterrupt):
             m.run_once("5")
         self.assertTrue(any("back to the menu" in s for s in out))
 
-    def test_menu_ascii_per_vecchie_console(self):
+    def test_ascii_menu_for_old_consoles(self):
         m, out = fake_menu()
         m.unicode = False
         m.show()
         "\n".join(out).encode("ascii")
 
-    def test_report_senza_db(self):
+    def test_report_without_db(self):
         m, out = fake_menu()
         m.run_once("8")
         self.assertTrue(any("no " in s for s in out))
 
 
 class NonInterattivoTest(unittest.TestCase):
-    def test_fuori_dal_terminale_stampa_solo_i_comandi(self):
+    def test_outside_a_terminal_prints_only_commands(self):
         buf = io.StringIO()
         with mock.patch.dict(os.environ, {"DORY_NO_BANNER": "1"}), \
                 mock.patch.object(sys, "stdin", io.StringIO("1\n")), redirect_stdout(buf):

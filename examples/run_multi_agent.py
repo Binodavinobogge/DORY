@@ -1,10 +1,10 @@
-"""MULTI-AGENTE: piu' agenti in parallelo su piu' bersagli.
+"""MULTI-AGENT: several agents in parallel over several targets.
 
-Uso:
+Usage:
     python examples/run_multi_agent.py scanme.nmap.org 127.0.0.1 example.com
 
-Ogni bersaglio diventa una run separata nello stesso database SQLite (dory.db).
-Alla fine vedi un riepilogo; i dettagli sono nella dashboard (python -m dory.web).
+Each target becomes a separate run in the same SQLite database (dory.db).
+At the end you get a summary; the details are in the dashboard (python -m dory.web).
 """
 import os
 import sys
@@ -21,11 +21,11 @@ from dory.tools.catalog import default_tools
 def main() -> None:
     show_banner()
     targets = sys.argv[1:] or ["scanme.nmap.org", "127.0.0.1", "example.com"]
-    jobs = [AgentJob(target=t, objective="Ricognizione di base") for t in targets]
+    jobs = [AgentJob(target=t, objective="Basic reconnaissance") for t in targets]
 
     tools = default_tools()
 
-    # ogni agente ha il SUO cervello e la SUA run nello stesso database
+    # each agent has its OWN brain and its OWN run in the same database
     def store_factory(job: AgentJob) -> SqliteEvidenceStore:
         return SqliteEvidenceStore(db_path="dory.db",
                                    objective=job.objective, target=job.target)
@@ -38,22 +38,22 @@ def main() -> None:
         max_workers=4,
     )
 
-    print(f"[DORY] lancio {len(jobs)} agenti in parallelo su: {', '.join(targets)}\n")
+    print(f"[DORY] launching {len(jobs)} agents in parallel on: {', '.join(targets)}\n")
 
     def on_done(res: JobResult) -> None:
-        stato = "ERRORE" if res.error else "ok"
-        print(f"[DORY] finito {res.target} ({stato}) - run {res.run_id}")
+        state = "ERROR" if res.error else "ok"
+        print(f"[DORY] finished {res.target} ({state}) - run {res.run_id}")
 
     results = multi.run(jobs, on_done=on_done)
 
-    print("\n===== RIEPILOGO =====")
+    print("\n===== SUMMARY =====")
     for r in results:
         if r.error:
-            print(f"- {r.target}: errore {r.error}")
+            print(f"- {r.target}: error {r.error}")
         else:
             n = r.report.count("\n[OK]") + r.report.count("[OK]")
             print(f"- {r.target}: run {r.run_id}")
-    print("\n[DORY] dettagli nella dashboard:  python -m dory.web --db dory.db")
+    print("\n[DORY] details in the dashboard:  python -m dory.web --db dory.db")
 
 
 if __name__ == "__main__":

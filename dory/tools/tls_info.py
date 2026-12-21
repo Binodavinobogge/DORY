@@ -1,9 +1,9 @@
-"""Strumento: informazioni sul certificato TLS/SSL di un host. Sola lettura.
+"""Tool: a host's TLS/SSL certificate info. Read-only.
 
-Si collega alla porta TLS (443 di default), legge il certificato del server e
-riporta emittente, soggetto, validita' e domini coperti (SAN). Non invia dati,
-non modifica nulla: apre solo la connessione e legge il certificato.
-Solo libreria standard Python (ssl + socket), piu' certifi per le CA.
+Connects to the TLS port (443 by default), reads the server certificate and
+reports issuer, subject, validity and covered domains (SAN). It sends no data
+and changes nothing: it just opens the connection and reads the certificate.
+Python standard library only (ssl + socket), plus certifi for the CAs.
 """
 from __future__ import annotations
 
@@ -21,20 +21,20 @@ except Exception:
 
 
 def _clean_host(target: str) -> str:
-    """Toglie schema (https://), eventuale path e porta: resta solo l'host."""
+    """Strips the scheme (https://), any path and port: only the host is left."""
     host = target.replace("https://", "").replace("http://", "")
-    host = host.split("/")[0]      # via il path
-    host = host.split(":")[0]      # via la porta scritta nell'URL
+    host = host.split("/")[0]      # drop the path
+    host = host.split(":")[0]      # drop a port written in the URL
     return host
 
 
 class TlsInfoTool(Tool):
     name = "tls_info"
-    description = ("Legge il certificato TLS di un host (porta 443 di default): "
-                   "emittente, soggetto, validita' e domini coperti (SAN). Sola lettura.")
+    description = ("Reads a host's TLS certificate (port 443 by default): "
+                   "issuer, subject, validity and covered domains (SAN). Read-only.")
 
     def param_help(self) -> dict[str, str]:
-        return {"port": "porta TLS da contattare (numero, default 443)"}
+        return {"port": "TLS port to connect to (number, default 443)"}
 
     def run(self, target: str, port: Any = 443, **params: Any) -> ToolResult:
         host = _clean_host(target)
@@ -47,11 +47,11 @@ class TlsInfoTool(Tool):
             with socket.create_connection((host, port), timeout=10) as sock:
                 with _SSL_CONTEXT.wrap_socket(sock, server_hostname=host) as ssock:
                     cert = ssock.getpeercert()
-                    version = ssock.version()        # es. TLSv1.3
+                    version = ssock.version()        # e.g. TLSv1.3
         except Exception as e:
             return ToolResult(
                 status="error",
-                summary=f"TLS non leggibile su {host}:{port}",
+                summary=f"could not read TLS on {host}:{port}",
                 error=f"{type(e).__name__}: {e}",
             )
 
@@ -65,7 +65,7 @@ class TlsInfoTool(Tool):
             "not_before": cert.get("notBefore"), "not_after": cert.get("notAfter"),
             "san": sans,
         }
-        emittente = issuer.get("organizationName") or issuer.get("commonName") or "?"
-        summary = (f"TLS {host}:{port} ({version}) - emesso da {emittente}, "
-                   f"scade {cert.get('notAfter')}, {len(sans)} domini (SAN)")
+        issuer_name = issuer.get("organizationName") or issuer.get("commonName") or "?"
+        summary = (f"TLS {host}:{port} ({version}) - issued by {issuer_name}, "
+                   f"expires {cert.get('notAfter')}, {len(sans)} domains (SAN)")
         return ToolResult(status="ok", summary=summary, data=data)

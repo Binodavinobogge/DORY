@@ -1,22 +1,22 @@
-# prove generate dalle esecuzioni (non vanno nel repo)
+# evidence produced by runs (not in the repo)
 evidence/
 *.db
 *.db-wal
 *.db-shm
 report-*.md
 
-# scope REALE dei moduli offensivi: mai nel repo (puo' contenere host privati)
+# REAL offensive scope: never in the repo (may contain private hosts)
 dory-scope.txt
 
-# cache e ambienti Python
+# Python cache and environments
 __pycache__/
 *.pyc
 .venv/
 venv/
 
-# chiavi / segreti: MAI nel repo
+# keys / secrets: NEVER in the repo
 .env
 *.key
 
-# configurazione LLM personale (puo' contenere chiavi)
+# personal LLM config (may contain keys)
 dory-llm.json

@@ -1,11 +1,11 @@
-"""Fa girare l'agente con PIU' strumenti (dal catalogo) e il cervello finto.
+"""Runs the agent with MORE tools (from the catalog) and the fake brain.
 
-Uso:
+Usage:
     python examples/run_agent_multi.py scanme.nmap.org
 
-NOTA sul bersaglio: 'scanme.nmap.org' e' l'host che il progetto Nmap mette a
-disposizione APPOSTA per provare le scansioni. 127.0.0.1 (il tuo PC) e' un'altra
-scelta sicura. Non scansionare host di terzi senza autorizzazione.
+NOTE on the target: 'scanme.nmap.org' is the host the Nmap project provides ON
+PURPOSE to try scans against. 127.0.0.1 (your machine) is another safe choice.
+Don't scan third-party hosts without authorization.
 """
 import os
 import sys
@@ -24,15 +24,15 @@ def main() -> None:
     target = sys.argv[1] if len(sys.argv) > 1 else "scanme.nmap.org"
 
     tools = default_tools()
-    print(f"[DORY] strumenti disponibili: {', '.join(tools)}")
+    print(f"[DORY] available tools: {', '.join(tools)}")
 
     brain = FakeBrain()
     store = EvidenceStore()
     agent = Agent(brain, tools, store)
 
-    report = agent.run(objective="Ricognizione di base del bersaglio", target=target)
+    report = agent.run(objective="Basic reconnaissance of the target", target=target)
     print(report)
-    print(f"\n[DORY] prove su disco: {store.path}")
+    print(f"\n[DORY] evidence on disk: {store.path}")
 
 
 if __name__ == "__main__":

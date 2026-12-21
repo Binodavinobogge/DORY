@@ -1,1 +1,1 @@
-"""Gli strumenti ("tools") di DORY: ogni azione reale e' uno strumento."""
+"""DORY's tools: every real action is a tool."""

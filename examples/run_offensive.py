@@ -1,16 +1,16 @@
-"""Dimostra i moduli OFFENSIVI: opt-in + scope + sandbox.
+"""Demonstrates the OFFENSIVE modules: opt-in + scope + sandbox.
 
-Uso consentito SOLO su sistemi di cui hai l'autorizzazione.
+Use ONLY on systems you are authorized for.
 
-Questo esempio NON attacca nulla: mostra come funziona il "guardiano".
-I moduli offensivi partono solo se:
-  1. imposti la variabile d'ambiente  DORY_OFFENSIVE=1
-  2. metti il bersaglio in un file di scope (default dory-scope.txt)
+This example attacks NOTHING: it shows how the "guard" works.
+The offensive modules only start if:
+  1. you set the environment variable  DORY_OFFENSIVE=1
+  2. you put the target in a scope file (default dory-scope.txt)
 
-Prova:
-    python examples/run_offensive.py                 # tutto bloccato (opt-in spento)
-    DORY_OFFENSIVE=1 python examples/run_offensive.py   # bloccato: manca lo scope
-    # crea dory-scope.txt con una riga 'localhost', poi:
+Try:
+    python examples/run_offensive.py                 # all blocked (opt-in off)
+    DORY_OFFENSIVE=1 python examples/run_offensive.py   # blocked: no scope
+    # create dory-scope.txt with a line 'localhost', then:
     DORY_OFFENSIVE=1 python examples/run_offensive.py localhost
 """
 import os
@@ -28,24 +28,24 @@ def main() -> None:
     show_banner()
     target = sys.argv[1] if len(sys.argv) > 1 else "localhost"
 
-    print(f"[DORY] opt-in offensivo attivo? {offensive_enabled()}")
-    print(f"[DORY] sandbox disponibile: {available_backend()} "
+    print(f"[DORY] offensive opt-in on? {offensive_enabled()}")
+    print(f"[DORY] sandbox available: {available_backend()} "
           f"-> {describe_backend()}\n")
 
     auth = authorize(target)
-    print(f"[DORY] autorizzazione su '{target}': "
-          f"{'SI' if auth.allowed else 'NO'} - {auth.reason}\n")
+    print(f"[DORY] authorization for '{target}': "
+          f"{'YES' if auth.allowed else 'NO'} - {auth.reason}\n")
 
-    # elenco dei moduli offensivi (force=True solo per MOSTRARLI qui;
-    # nell'uso reale compaiono solo con opt-in attivo)
+    # list the offensive modules (force=True only to SHOW them here;
+    # in real use they appear only with the opt-in on)
     tools = _force(force=True)
-    print(f"[DORY] moduli offensivi definiti: {', '.join(tools)}")
-    print("[DORY] (nel catalogo normale compaiono solo con DORY_OFFENSIVE=1)\n")
+    print(f"[DORY] defined offensive modules: {', '.join(tools)}")
+    print("[DORY] (in the normal catalog they appear only with DORY_OFFENSIVE=1)\n")
 
-    # proviamo a far partire un modulo: se non autorizzato, si rifiuta da solo
+    # try to start a module: if not authorized, it refuses on its own
     tool = tools["sqlmap"]
     res = tool.run(target, profile="detect")
-    print(f"[DORY] sqlmap -> stato={res.status}")
+    print(f"[DORY] sqlmap -> status={res.status}")
     print(f"        {res.summary}")
 
 

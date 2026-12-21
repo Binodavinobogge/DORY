@@ -1,9 +1,9 @@
-"""Adattatore universale per strumenti esterni (nmap, whatweb, ...).
+"""Universal adapter for external tools (nmap, whatweb, ...).
 
-SICUREZZA: eseguiamo come LISTA di argomenti (shell=False) → niente injection.
-Il cervello LLM NON scrive comandi liberi: puo' solo scegliere un "profilo"
-tra quelli che definiamo noi (es. nmap: fast/full/service). Qualsiasi altro
-parametro viene ignorato.
+SAFETY: we run commands as a LIST of arguments (shell=False) -> no injection.
+The LLM brain does NOT write free-form commands: it can only pick a "profile"
+from the ones we define (e.g. nmap: fast/full/service). Any other param is
+ignored.
 """
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ class CommandTool(Tool):
                  placeholder: str = "{target}", timeout: float = 120.0):
         self.name = name
         self.binary = binary
-        self.args = args                      # argomenti di default
+        self.args = args                      # default arguments
         self.description = description
-        self.profiles = profiles or {}        # profili ammessi: nome -> argomenti
+        self.profiles = profiles or {}        # allowed profiles: name -> arguments
         self.placeholder = placeholder
         self.timeout = timeout
 
     def param_help(self) -> dict[str, str]:
         if self.profiles:
-            return {"profile": "uno tra: " + ", ".join(self.profiles)}
+            return {"profile": "one of: " + ", ".join(self.profiles)}
         return {}
 
     def param_choices(self) -> dict[str, list[str]]:
@@ -38,10 +38,10 @@ class CommandTool(Tool):
         path = shutil.which(self.binary)
         if not path:
             return ToolResult(status="error",
-                              summary=f"'{self.binary}' non installato o non nel PATH",
-                              error=f"binary non trovato: {self.binary}")
+                              summary=f"'{self.binary}' is not installed or not on PATH",
+                              error=f"binary not found: {self.binary}")
 
-        # scegliamo gli argomenti: un profilo valido, altrimenti quelli di default
+        # pick the arguments: a valid profile, otherwise the defaults
         profile = params.get("profile")
         chosen = self.profiles.get(profile, self.args) if self.profiles else self.args
         argv = [path] + [a.replace(self.placeholder, target) for a in chosen]
@@ -50,18 +50,18 @@ class CommandTool(Tool):
             proc = subprocess.run(argv, capture_output=True, text=True, timeout=self.timeout)
         except subprocess.TimeoutExpired:
             return ToolResult(status="error",
-                              summary=f"{self.name}: timeout dopo {self.timeout:.0f}s",
+                              summary=f"{self.name}: timed out after {self.timeout:.0f}s",
                               error="timeout")
         except Exception as e:
-            return ToolResult(status="error", summary=f"{self.name}: errore di esecuzione",
+            return ToolResult(status="error", summary=f"{self.name}: execution error",
                               error=f"{type(e).__name__}: {e}")
 
         output = ((proc.stdout or "") + (proc.stderr or "")).strip()
-        prima = output.splitlines()[0] if output else "(nessun output)"
+        first = output.splitlines()[0] if output else "(no output)"
         used = profile if profile in self.profiles else "default"
         return ToolResult(
             status="ok",
-            summary=f"{self.name} [{used}] su {target} (exit {proc.returncode}) - {prima[:160]}",
+            summary=f"{self.name} [{used}] on {target} (exit {proc.returncode}) - {first[:160]}",
             data={"command": argv, "returncode": proc.returncode,
                   "stdout": proc.stdout, "stderr": proc.stderr},
         )

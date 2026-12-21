@@ -1,8 +1,8 @@
-"""Test delle funzionalita' aggiunte: database, report da DB, sandbox,
-moduli offensivi (guardiano), multi-agente, dashboard web.
+"""Tests for the added features: database, report from DB, sandbox,
+offensive modules (guard), multi-agent, web dashboard.
 
-Girano senza rete e senza strumenti esterni installati: usano un bersaglio
-finto e un cervello finto. Lancia con:  python -m unittest -v
+They run without network and without external tools installed: they use a fake
+target and a fake brain. Run with:  python -m unittest -v
 """
 from __future__ import annotations
 
@@ -25,24 +25,24 @@ from dory.sandbox import SandboxConfig, available_backend, run_sandboxed
 from dory.tools.base import Tool, ToolResult
 
 
-# ---- un cervello e uno strumento finti (niente rete) ----
+# ---- a fake brain and a fake tool (no network) ----
 
 class EchoTool(Tool):
     name = "echo"
-    description = "strumento finto per i test"
+    description = "fake tool for the tests"
 
     def run(self, target: str, **params) -> ToolResult:
         return ToolResult(status="ok", summary=f"echo {target}",
-                          data={"stdout": f"ciao {target}"})
+                          data={"stdout": f"hello {target}"})
 
 
 class OneShotBrain(Brain):
-    """Usa 'echo' una volta, poi si ferma con una conclusione."""
+    """Uses 'echo' once, then stops with a conclusion."""
 
     def decide(self, objective, tools, evidence) -> Decision:
         if not evidence:
-            return Decision(action="use_tool", tool="echo", reason="provo echo")
-        return Decision(action="stop", reason="fatto", conclusion="tutto ok")
+            return Decision(action="use_tool", tool="echo", reason="trying echo")
+        return Decision(action="stop", reason="done", conclusion="all good")
 
 
 def make_tools() -> dict:
@@ -61,7 +61,7 @@ class TestDatabase(unittest.TestCase):
             self.assertEqual(len(runs), 1)
             self.assertEqual(runs[0]["target"], "host")
             self.assertEqual(runs[0]["n_evidence"], 1)
-            self.assertEqual(runs[0]["conclusion"], "tutto ok")
+            self.assertEqual(runs[0]["conclusion"], "all good")
 
             items = db.load_evidence(dbp, store.run_id)
             self.assertEqual(len(items), 1)
@@ -88,7 +88,7 @@ class TestReportFromDb(unittest.TestCase):
             store = db.SqliteEvidenceStore(dbp, objective="obj", target="host")
             Agent(OneShotBrain(), make_tools(), store, log=lambda *_: None).run("obj", "host")
             md = report.build_markdown_from_db(dbp, store.run_id)
-            self.assertIn("# Report DORY", md)
+            self.assertIn("# DORY report", md)
             self.assertIn("echo", md)
             out = report.generate_from_db(dbp, store.run_id,
                                           out_path=os.path.join(d, "r.md"))
@@ -101,7 +101,7 @@ class TestSandbox(unittest.TestCase):
                       {"bubblewrap", "firejail", "rlimit", "none"})
 
     def test_run_echo(self):
-        # 'echo' esiste su qualsiasi Unix; verifica che la sandbox esegua davvero
+        # 'echo' exists on any Unix; check the sandbox actually runs
         res = run_sandboxed(["echo", "sandbox-ok"], SandboxConfig(), timeout=20)
         self.assertEqual(res.returncode, 0)
         self.assertIn("sandbox-ok", res.stdout)
@@ -142,11 +142,11 @@ class TestOffensiveGuard(unittest.TestCase):
             self.assertFalse(authorize("altro.com").allowed)        # fuori scope
 
     def test_tool_refuses_execution(self):
-        # con opt-in ma senza scope, lo strumento NON deve eseguire
+        # with opt-in but no scope, the tool must NOT run
         os.environ["DORY_OFFENSIVE"] = "1"
         os.environ["DORY_SCOPE_FILE"] = "/nope.txt"
         tool = force_offensive(force=True)["sqlmap"]
-        res = tool.run("vittima-a-caso.com", profile="detect")
+        res = tool.run("some-random-victim.com", profile="detect")
         self.assertEqual(res.status, "blocked")
 
 
@@ -181,10 +181,10 @@ class TestWebDashboard(unittest.TestCase):
 
             httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(dbp))
             port = httpd.server_address[1]
-            t = threading.Thread(target=httpd.handle_request)  # una richiesta per volta
+            t = threading.Thread(target=httpd.handle_request)  # one request at a time
             try:
-                for path, needle in [("/", "Run"), (f"/run/{rid}", "Prove"),
-                                     (f"/report/{rid}", "Report DORY"),
+                for path, needle in [("/", "Runs"), (f"/run/{rid}", "Evidence"),
+                                     (f"/report/{rid}", "DORY report"),
                                      ("/api/runs", "run_id")]:
                     th = threading.Thread(target=httpd.handle_request)
                     th.start()

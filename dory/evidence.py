@@ -1,8 +1,8 @@
-"""Salvataggio delle PROVE (evidence).
+"""Saving EVIDENCE.
 
-Il cuore di un framework di pentest serio non e' "l'LLM che dice qualcosa":
-e' la PROVA. Ogni azione reale lascia una traccia verificabile: cosa e' stato
-fatto, su cosa, quando, e qual e' stato l'output grezzo.
+The heart of a serious pentest framework isn't "the LLM saying something":
+it's the EVIDENCE. Every real action leaves a verifiable trace: what was
+done, against what, when, and what the raw output was.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def _now_iso() -> str:
 
 @dataclass
 class Evidence:
-    """Una singola prova: un'azione reale e il suo esito."""
+    """A single piece of evidence: one real action and its outcome."""
 
     tool: str
     target: str
@@ -36,11 +36,11 @@ class Evidence:
 
 
 class EvidenceStore:
-    """Raccoglie le prove di una sessione e le salva su disco.
+    """Collects a session's evidence and saves it to disk.
 
-    Ogni "run" ha una cartella dentro base_dir con un file evidence.jsonl:
-    una prova per riga in JSON. Semplice, ispezionabile a mano, facile da
-    trasformare in report.
+    Each "run" gets a folder inside base_dir with an evidence.jsonl file:
+    one piece of evidence per line, as JSON. Simple, easy to inspect by hand,
+    easy to turn into a report.
     """
 
     def __init__(self, base_dir: str = "evidence", run_id: str | None = None):
@@ -52,7 +52,7 @@ class EvidenceStore:
 
     def record(self, tool: str, target: str, result: ToolResult,
                params: dict[str, Any] | None = None) -> Evidence:
-        """Trasforma il risultato di uno strumento in una prova e la salva."""
+        """Turns a tool result into evidence and saves it."""
         ev = Evidence(
             tool=tool, target=target, status=result.status,
             summary=result.summary, params=params or {},
@@ -64,13 +64,13 @@ class EvidenceStore:
         return ev
 
     def report(self) -> str:
-        """Un mini-report leggibile di tutte le prove raccolte."""
+        """A short readable report of all the evidence collected."""
         lines = [f"# Report DORY - run {self.run_id}", "",
-                 f"Prove raccolte: {len(self.items)}", ""]
+                 f"Evidence collected: {len(self.items)}", ""]
         for ev in self.items:
             mark = "[OK]" if ev.status == "ok" else "[XX]"
             lines.append(f"{mark} [{ev.timestamp}] {ev.tool} -> {ev.target}")
             lines.append(f"    {ev.summary}")
             if ev.error:
-                lines.append(f"    errore: {ev.error}")
+                lines.append(f"    error: {ev.error}")
         return "\n".join(lines)

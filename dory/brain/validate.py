@@ -1,20 +1,19 @@
-"""Il "controllo passaporti": nessuna decisione dell'LLM viene eseguita
-senza essere stata validata qui.
+"""The "passport check": no LLM decision runs without being validated here.
 
-L'LLM scrive testo; quel testo puo' essere sbagliato, inventato o manipolato
-(es. da una pagina web che contiene istruzioni nascoste). Per questo la
-sicurezza sta nel CODICE, non nel prompt:
+The LLM writes text; that text can be wrong, made up or manipulated (e.g. by a
+web page with hidden instructions in it). That's why safety lives in the CODE,
+not in the prompt:
 
-- la risposta deve essere un oggetto JSON con i campi giusti;
-- `action` puo' essere solo "use_tool" o "stop";
-- lo strumento deve esistere nel catalogo caricato;
-- i parametri devono essere tra quelli ammessi dallo strumento, con valori
-  semplici (testo breve, numero, vero/falso) e, se lo strumento li elenca, tra
-  i valori consentiti;
-- il BERSAGLIO non e' mai scelto dall'LLM: lo fissa chi lancia DORY.
+- the answer must be a JSON object with the right fields;
+- `action` can only be "use_tool" or "stop";
+- the tool must exist in the loaded catalog;
+- params must be among the ones the tool allows, with simple values (short
+  text, number, true/false) and, if the tool lists them, among the allowed
+  values;
+- the TARGET is never picked by the LLM: whoever launches DORY sets it.
 
-Se qualcosa non va, `validate_decision` restituisce la lista degli errori, e il
-cervello puo' chiedere all'LLM di correggersi.
+If something is off, `validate_decision` raises with the list of errors, and
+the brain can ask the LLM to fix it.
 """
 from __future__ import annotations
 
@@ -25,8 +24,8 @@ from typing import Any
 from .base import Decision
 
 ACTIONS = {"use_tool", "stop"}
-MAX_TEXT = 2000        # taglio per thought/reason/conclusion
-MAX_PARAM_LEN = 100    # un parametro non e' un romanzo
+MAX_TEXT = 2000        # cap for thought/reason/conclusion
+MAX_PARAM_LEN = 100    # a param is not a novel
 
 
 class InvalidDecision(ValueError):
@@ -36,8 +35,8 @@ class InvalidDecision(ValueError):
 
 
 def extract_json(text: str) -> dict[str, Any]:
-    """Trova il primo oggetto JSON nel testo (anche dentro ```json ... ```)."""
-    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)  # modelli "reasoning"
+    """Finds the first JSON object in the text (also inside ```json ... ```)."""
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)  # "reasoning" models
     decoder = json.JSONDecoder()
     for i, ch in enumerate(text):
         if ch != "{":
@@ -48,7 +47,7 @@ def extract_json(text: str) -> dict[str, Any]:
             continue
         if isinstance(obj, dict):
             return obj
-    raise InvalidDecision(["la risposta non contiene un oggetto JSON valido"])
+    raise InvalidDecision(["the answer does not contain a valid JSON object"])
 
 
 def _text(value: Any) -> str:
@@ -56,48 +55,48 @@ def _text(value: Any) -> str:
 
 
 def validate_decision(obj: dict[str, Any], tools: dict) -> Decision:
-    """Controlla l'oggetto e lo trasforma in una Decision. Solleva InvalidDecision."""
+    """Checks the object and turns it into a Decision. Raises InvalidDecision."""
     errors: list[str] = []
     action = obj.get("action")
     if action not in ACTIONS:
-        raise InvalidDecision([f"'action' deve essere 'use_tool' o 'stop', non {action!r}"])
+        raise InvalidDecision([f"'action' must be 'use_tool' or 'stop', not {action!r}"])
 
     if action == "stop":
         return Decision(action="stop", thought=_text(obj.get("thought")),
-                        reason=_text(obj.get("reason")) or "Il modello ha deciso di fermarsi.",
+                        reason=_text(obj.get("reason")) or "The model decided to stop.",
                         conclusion=_text(obj.get("conclusion")))
 
     name = obj.get("tool")
     if not isinstance(name, str) or name not in tools:
-        raise InvalidDecision([f"strumento {name!r} inesistente: usa uno di quelli elencati"])
+        raise InvalidDecision([f"tool {name!r} does not exist: use one of the listed ones"])
     tool = tools[name]
 
     params = obj.get("params", {})
     if params is None:
         params = {}
     if not isinstance(params, dict):
-        raise InvalidDecision(["'params' deve essere un oggetto JSON ({} se vuoto)"])
+        raise InvalidDecision(["'params' must be a JSON object ({} if empty)"])
 
     allowed = set(tool.param_help())
     choices = tool.param_choices()
     clean: dict[str, Any] = {}
     for key, value in params.items():
         if key not in allowed:
-            errors.append(f"parametro '{key}' non ammesso per {name}"
-                          f" (ammessi: {', '.join(sorted(allowed)) or 'nessuno'})")
+            errors.append(f"param '{key}' is not allowed for {name}"
+                          f" (allowed: {', '.join(sorted(allowed)) or 'none'})")
             continue
         if isinstance(value, bool) or isinstance(value, (int, float)):
             pass
         elif isinstance(value, str):
             if len(value) > MAX_PARAM_LEN:
-                errors.append(f"parametro '{key}' troppo lungo")
+                errors.append(f"param '{key}' is too long")
                 continue
         else:
-            errors.append(f"parametro '{key}' deve essere testo, numero o vero/falso")
+            errors.append(f"param '{key}' must be text, a number or true/false")
             continue
         if key in choices and str(value) not in choices[key]:
-            errors.append(f"valore {value!r} non ammesso per '{key}'"
-                          f" (scegli tra: {', '.join(choices[key])})")
+            errors.append(f"value {value!r} is not allowed for '{key}'"
+                          f" (pick one of: {', '.join(choices[key])})")
             continue
         clean[key] = value
 
@@ -108,5 +107,5 @@ def validate_decision(obj: dict[str, Any], tools: dict) -> Decision:
 
 
 def parse_decision(text: str, tools: dict) -> Decision:
-    """Testo grezzo dell'LLM -> Decision validata (o InvalidDecision)."""
+    """Raw LLM text -> validated Decision (or InvalidDecision)."""
     return validate_decision(extract_json(text), tools)

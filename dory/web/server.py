@@ -1,16 +1,16 @@
-"""Dashboard web di DORY (sola lettura).
+"""DORY web dashboard (read-only).
 
-Mostra in un browser le run salvate nel database SQLite: elenco delle run,
-dettaglio delle prove di ogni run e il report Markdown. Usa solo la libreria
-standard (`http.server`), nessun framework.
+Shows the runs saved in the SQLite database in a browser: the list of runs,
+the evidence detail of each run and the Markdown report. It uses the standard
+library only (`http.server`), no framework.
 
-SICUREZZA:
-  - e' in SOLA LETTURA: nessun endpoint lancia strumenti o modifica dati;
-  - si lega di default a 127.0.0.1 (solo il tuo computer), non alla rete;
-  - i dati delle prove vengono sempre "escapati" in HTML (niente XSS dal report);
-  - le query al database usano parametri (niente SQL injection dal run_id).
+SAFETY:
+  - it's READ-ONLY: no endpoint launches tools or changes data;
+  - it binds to 127.0.0.1 by default (your machine only), not the network;
+  - evidence data is always HTML-escaped (no XSS from the report);
+  - database queries use parameters (no SQL injection from the run_id).
 
-Avvio:  python -m dory.web --db dory.db --port 8787
+Start:  python -m dory.web --db dory.db --port 8787
 """
 from __future__ import annotations
 
@@ -54,13 +54,13 @@ overflow:auto;white-space:pre-wrap;word-break:break-word;color:#9fe0c7}
 footer{color:var(--dim);text-align:center;padding:24px;font-size:11px}
 """
 
-PAGE = """<!doctype html><html lang="it"><head><meta charset="utf-8">
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{css}</style></head><body>
 <header><h1>&gt; DORY<span class="c">_</span>dashboard</h1>
-<div class="sub">prove di pentest · solo per test autorizzati</div></header>
+<div class="sub">pentest evidence · authorized testing only</div></header>
 <main>{body}</main>
-<footer>DORY — uso consentito solo su sistemi di cui hai l'autorizzazione.</footer>
+<footer>DORY — use only on systems you are authorized to test.</footer>
 </body></html>"""
 
 
@@ -76,8 +76,8 @@ def _badge(status: str) -> str:
 def render_runs(db_path: str) -> str:
     runs = db.list_runs(db_path)
     if not runs:
-        return ('<div class="card">Nessuna run nel database. Lancia un agente con uno '
-                'store SQLite (vedi examples/run_agent_db.py) e ricarica.</div>')
+        return ('<div class="card">No run in the database. Launch an agent with a '
+                'SQLite store (see examples/run_agent_db.py) and reload.</div>')
     rows = []
     for r in runs:
         rid = _esc(r["run_id"])
@@ -87,22 +87,22 @@ def render_runs(db_path: str) -> str:
             f'<td>{_esc(r.get("objective"))}</td>'
             f'<td>{r.get("n_ok",0)}/{r.get("n_evidence",0)}</td>'
             f'<td>{_esc(r.get("started_at"))}</td></tr>')
-    return ("<h2>Run</h2><table><tr><th>run</th><th>bersaglio</th><th>obiettivo</th>"
-            "<th>prove ok</th><th>inizio</th></tr>" + "".join(rows) + "</table>")
+    return ("<h2>Runs</h2><table><tr><th>run</th><th>target</th><th>objective</th>"
+            "<th>evidence ok</th><th>start</th></tr>" + "".join(rows) + "</table>")
 
 
 def render_run(db_path: str, run_id: str) -> str:
     run = db.get_run(db_path, run_id)
     if not run:
-        return '<div class="card">Run non trovata.</div>'
+        return '<div class="card">Run not found.</div>'
     items = db.load_evidence(db_path, run_id)
     head = (
         '<div class="crumbs"><a href="/">run</a> / ' + _esc(run_id) + '</div>'
         '<div class="card">'
-        f'<div><span class="k">bersaglio:</span> {_esc(run.get("target"))}</div>'
-        f'<div><span class="k">obiettivo:</span> {_esc(run.get("objective"))}</div>'
-        f'<div><span class="k">conclusione:</span> {_esc(run.get("conclusion")) or "—"}</div>'
-        f'<div style="margin-top:8px"><a href="/report/{_esc(run_id)}">» report Markdown</a></div>'
+        f'<div><span class="k">target:</span> {_esc(run.get("target"))}</div>'
+        f'<div><span class="k">objective:</span> {_esc(run.get("objective"))}</div>'
+        f'<div><span class="k">conclusion:</span> {_esc(run.get("conclusion")) or "—"}</div>'
+        f'<div style="margin-top:8px"><a href="/report/{_esc(run_id)}">» Markdown report</a></div>'
         '</div>')
     rows = []
     for i, e in enumerate(items, 1):
@@ -114,14 +114,14 @@ def render_run(db_path: str, run_id: str) -> str:
             + (f'<br><span class="k">{params}</span>' if params else "")
             + (f'<br><span class="err">{_esc(e.get("error"))}</span>' if e.get("error") else "")
             + '</td></tr>')
-    table = ("<h2>Prove</h2><table><tr><th>#</th><th>esito</th><th>strumento</th>"
-             "<th>riassunto</th></tr>" + "".join(rows) + "</table>")
+    table = ("<h2>Evidence</h2><table><tr><th>#</th><th>result</th><th>tool</th>"
+             "<th>summary</th></tr>" + "".join(rows) + "</table>")
     return head + table
 
 
 def render_report(db_path: str, run_id: str) -> str:
     if not db.get_run(db_path, run_id):
-        return '<div class="card">Run non trovata.</div>'
+        return '<div class="card">Run not found.</div>'
     md = report.build_markdown_from_db(db_path, run_id)
     return (f'<div class="crumbs"><a href="/">run</a> / '
             f'<a href="/run/{_esc(run_id)}">{_esc(run_id)}</a> / report</div>'
@@ -143,7 +143,7 @@ def make_handler(db_path: str):
         def _html(self, title: str, body: str, code: int = 200) -> None:
             self._send(PAGE.format(title=_esc(title), css=CSS, body=body), code=code)
 
-        def do_GET(self) -> None:  # noqa: N802 (nome imposto da http.server)
+        def do_GET(self) -> None:  # noqa: N802 (name required by http.server)
             path = unquote(urlparse(self.path).path)
             try:
                 if path == "/":
@@ -164,11 +164,11 @@ def make_handler(db_path: str):
                     rid = path[len("/report/"):]
                     self._html(f"DORY · report {rid}", render_report(db_path, rid))
                 else:
-                    self._html("Non trovato", '<div class="card">Pagina non trovata.</div>', 404)
-            except Exception as e:  # non esporre stack trace
-                self._html("Errore", f'<div class="card">Errore interno: {_esc(type(e).__name__)}</div>', 500)
+                    self._html("Not found", '<div class="card">Page not found.</div>', 404)
+            except Exception as e:  # do not expose a stack trace
+                self._html("Error", f'<div class="card">Internal error: {_esc(type(e).__name__)}</div>', 500)
 
-        def log_message(self, *args) -> None:  # silenzia il log di default
+        def log_message(self, *args) -> None:  # silence the default log
             pass
 
     return Handler
@@ -177,11 +177,11 @@ def make_handler(db_path: str):
 def serve(db_path: str = "dory.db", host: str = "127.0.0.1", port: int = 8787) -> None:
     handler = make_handler(db_path)
     httpd = ThreadingHTTPServer((host, port), handler)
-    print(f"[DORY] dashboard su http://{host}:{port}  (database: {db_path})")
-    print("[DORY] sola lettura · solo per test autorizzati · CTRL+C per fermare")
+    print(f"[DORY] dashboard on http://{host}:{port}  (database: {db_path})")
+    print("[DORY] read-only · authorized testing only · CTRL+C to stop")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n[DORY] dashboard fermata.")
+        print("\n[DORY] dashboard stopped.")
     finally:
         httpd.server_close()

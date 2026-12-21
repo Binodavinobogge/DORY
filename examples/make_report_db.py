@@ -1,8 +1,8 @@
-"""Genera un report Markdown leggendo le prove dal DATABASE SQLite.
+"""Generates a Markdown report by reading evidence from the SQLite DATABASE.
 
-Uso:
-    python examples/make_report_db.py             # ultima run nel database
-    python examples/make_report_db.py <run_id>    # una run specifica
+Usage:
+    python examples/make_report_db.py             # last run in the database
+    python examples/make_report_db.py <run_id>    # a specific run
 """
 import os
 import sys
@@ -21,12 +21,12 @@ def main() -> None:
     else:
         runs = db.list_runs(db_path)
         if not runs:
-            print("Nessuna run nel database. Lancia prima examples/run_agent_db.py")
+            print("No run in the database. Run examples/run_agent_db.py first")
             return
-        run_id = runs[0]["run_id"]  # la piu' recente
+        run_id = runs[0]["run_id"]  # the most recent
 
     out = report.generate_from_db(db_path, run_id)
-    print(f"[DORY] report salvato in: {out}")
+    print(f"[DORY] report saved to: {out}")
 
 
 if __name__ == "__main__":

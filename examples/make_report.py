@@ -1,10 +1,10 @@
-"""Genera un report Markdown da una run di prove.
+"""Generates a Markdown report from a run of evidence.
 
-Uso:
-    python examples/make_report.py                     # usa l'ultima run
-    python examples/make_report.py evidence/20261218-120000   # una run precisa
+Usage:
+    python examples/make_report.py                     # uses the last run
+    python examples/make_report.py evidence/20261218-120000   # a specific run
 
-Il report viene salvato come `report.md` dentro la cartella della run.
+The report is saved as `report.md` inside the run folder.
 """
 import os
 import sys
@@ -21,11 +21,11 @@ def main() -> None:
     try:
         path = generate(run_dir)
     except FileNotFoundError as e:
-        print("Errore:", e)
-        print("Suggerimento: lancia prima un agente, es. "
+        print("Error:", e)
+        print("Hint: run an agent first, e.g. "
               "python examples/run_agent_rules.py scanme.nmap.org")
         sys.exit(1)
-    print("Report scritto in:", path)
+    print("Report written to:", path)
 
 
 if __name__ == "__main__":

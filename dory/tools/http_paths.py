@@ -1,11 +1,11 @@
-"""Strumento: controlla percorsi web comuni (sola lettura).
+"""Tool: checks common web paths (read-only).
 
-Fa una GET HTTP leggera verso una lista di percorsi noti (robots.txt, sitemap,
-pannelli di amministrazione, file sensibili tipici lasciati esposti per errore)
-e riporta quali rispondono. Utile in ricognizione autorizzata per capire cosa
-e' raggiungibile. NON e' un brute-force: la lista e' corta e fissa, nessun
-dizionario, nessuna azione che modifichi il bersaglio.
-Solo stdlib + certifi.
+Sends a light HTTP GET to a list of well-known paths (robots.txt, sitemap,
+admin panels, typical sensitive files left exposed by mistake) and reports
+which ones answer. Useful in authorized recon to see what is reachable. It is
+NOT a brute-force: the list is short and fixed, no wordlist, nothing that
+changes the target.
+Stdlib + certifi only.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ try:
 except Exception:
     _SSL_CONTEXT = ssl.create_default_context()
 
-# Percorsi comuni da verificare. Sola lettura, nessun dizionario di brute-force.
+# Common paths to check. Read-only, no brute-force wordlist.
 _COMMON_PATHS = [
     "/robots.txt",
     "/sitemap.xml",
@@ -39,12 +39,12 @@ _COMMON_PATHS = [
 
 class HttpPathsTool(Tool):
     name = "http_paths"
-    description = ("Controlla una lista corta di percorsi web comuni "
-                   "(robots.txt, sitemap, pannelli admin, file sensibili) e "
-                   "riporta quali rispondono. Sola lettura, nessun brute-force.")
+    description = ("Checks a short list of common web paths "
+                   "(robots.txt, sitemap, admin panels, sensitive files) and "
+                   "reports which ones answer. Read-only, no brute-force.")
 
     def param_help(self) -> dict[str, str]:
-        return {"timeout": "secondi massimi per ogni richiesta (numero, default 6)"}
+        return {"timeout": "max seconds per request (number, default 6)"}
 
     def run(self, target: str, timeout: Any = 6.0, **params: Any) -> ToolResult:
         try:
@@ -68,19 +68,19 @@ class HttpPathsTool(Tool):
             except urllib.error.HTTPError as e:
                 code = e.code
             except Exception:
-                code = 0  # irraggiungibile / errore di rete
+                code = 0  # unreachable / network error
             results[path] = code
             if code == 200:
                 interesting.append(path)
 
-        raggiunti = [p for p, c in results.items() if c and c != 0]
+        reached = [p for p, c in results.items() if c and c != 0]
         data = {"base": base, "results": results, "found_200": interesting}
-        if raggiunti:
-            summary = (f"{base}: {len(interesting)} percorsi con 200 "
-                       f"({', '.join(interesting) or 'nessuno'}); "
-                       f"{len(raggiunti)} hanno risposto in tutto")
+        if reached:
+            summary = (f"{base}: {len(interesting)} paths returned 200 "
+                       f"({', '.join(interesting) or 'none'}); "
+                       f"{len(reached)} answered in total")
             status = "ok"
         else:
-            summary = f"{base}: nessun percorso raggiungibile (host non risponde?)"
+            summary = f"{base}: no reachable paths (is the host down?)"
             status = "error"
         return ToolResult(status=status, summary=summary, data=data)

@@ -1,11 +1,11 @@
-"""Come run_agent_multi, ma salva le prove nel DATABASE SQLite invece che in JSONL.
+"""Like run_agent_multi, but saves evidence in the SQLite DATABASE instead of JSONL.
 
-Uso:
+Usage:
     python examples/run_agent_db.py scanme.nmap.org
 
-Poi puoi vedere la run nella dashboard:
+Then you can see the run in the dashboard:
     python -m dory.web --db dory.db
-e generare il report dal database con examples/make_report_db.py.
+and generate the report from the database with examples/make_report_db.py.
 """
 import os
 import sys
@@ -22,7 +22,7 @@ from dory.tools.catalog import default_tools
 def main() -> None:
     show_banner()
     target = sys.argv[1] if len(sys.argv) > 1 else "scanme.nmap.org"
-    objective = "Ricognizione di base del bersaglio"
+    objective = "Basic reconnaissance of the target"
 
     tools = default_tools()
     brain = FakeBrain()
@@ -31,8 +31,8 @@ def main() -> None:
 
     report = agent.run(objective=objective, target=target)
     print(report)
-    print(f"\n[DORY] prove salvate nel database: dory.db (run {store.run_id})")
-    print("[DORY] guardale con:  python -m dory.web --db dory.db")
+    print(f"\n[DORY] evidence saved in the database: dory.db (run {store.run_id})")
+    print("[DORY] view them with:  python -m dory.web --db dory.db")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
-"""Agente con il cervello a REGOLE (gratis) e piu' strumenti dal catalogo.
+"""Agent with the RULE-BASED brain (free) and more tools from the catalog.
 
-Uso:
+Usage:
     python examples/run_agent_rules.py scanme.nmap.org
 
-ATTENZIONE: usa SOLO su bersagli autorizzati (tuoi, lab, scanme.nmap.org).
+WARNING: use ONLY on authorized targets (yours, labs, scanme.nmap.org).
 """
 import os
 import sys
@@ -22,7 +22,7 @@ def main() -> None:
     target = sys.argv[1] if len(sys.argv) > 1 else "scanme.nmap.org"
     tools = default_tools()
     agent = Agent(RuleBrain(), tools, EvidenceStore())
-    print(agent.run(objective="Ricognizione di base del bersaglio", target=target))
+    print(agent.run(objective="Basic reconnaissance of the target", target=target))
 
 
 if __name__ == "__main__":

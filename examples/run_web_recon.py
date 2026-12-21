@@ -1,12 +1,11 @@
-"""Prova lo strumento di ricognizione web DA SOLO, senza LLM.
+"""Try the web recon tool ON ITS OWN, without an LLM.
 
-Mostra il ciclo minimo di DORY: esegui uno strumento -> salva la prova ->
-stampa un report.
+Shows DORY's minimal loop: run a tool -> save the evidence -> print a report.
 
-Uso:
+Usage:
     python examples/run_web_recon.py https://example.com
 
-ATTENZIONE: usa SOLO su bersagli che sei autorizzato a testare.
+WARNING: use ONLY on targets you are authorized to test.
 """
 import os
 import sys
@@ -21,21 +20,21 @@ from dory.tools.web_recon import WebReconTool
 def main() -> None:
     show_banner()
     if len(sys.argv) < 2:
-        print("Uso: python examples/run_web_recon.py <url-o-dominio>")
+        print("Usage: python examples/run_web_recon.py <url-or-domain>")
         raise SystemExit(1)
     target = sys.argv[1]
 
     tool = WebReconTool()
     store = EvidenceStore()
 
-    print(f"[DORY] eseguo '{tool.name}' su {target} ...")
+    print(f"[DORY] running '{tool.name}' on {target} ...")
     result = tool.run(target)
     ev = store.record(tool.name, target, result)
-    print(f"[DORY] prova salvata: {ev.id} (status: {ev.status})")
+    print(f"[DORY] evidence saved: {ev.id} (status: {ev.status})")
     print()
     print(store.report())
     print()
-    print(f"[DORY] prove su disco: {store.path}")
+    print(f"[DORY] evidence on disk: {store.path}")
 
 
 if __name__ == "__main__":

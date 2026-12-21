@@ -1,4 +1,4 @@
-"""Test del modulo LLM e del validatore. Nessuna rete: l'HTTP e' simulato.
+"""Tests for the LLM module and the validator. No network: HTTP is simulated.
 
     python -m unittest discover -s tests -v
 """
@@ -21,7 +21,7 @@ class DummyTool(Tool):
     description = "test"
 
     def param_help(self):
-        return {"timeout": "secondi"}
+        return {"timeout": "seconds"}
 
     def run(self, target, **params):
         return ToolResult(status="ok", summary="ok")
@@ -29,7 +29,7 @@ class DummyTool(Tool):
 
 TOOLS = {
     "web_recon": DummyTool(),
-    "nmap": CommandTool("nmap", "nmap", ["{target}"], "porte",
+    "nmap": CommandTool("nmap", "nmap", ["{target}"], "ports",
                         profiles={"fast": ["-F", "{target}"], "service": ["-sV", "{target}"]}),
 }
 
@@ -53,7 +53,7 @@ def fake_urlopen(reply_body, seen):
 
 
 class ScriptedClient(LLMClient):
-    """Client finto che risponde con frasi preparate in anticipo."""
+    """Fake client that answers with pre-canned phrases."""
 
     def __init__(self, replies):
         self.replies = list(replies)
@@ -76,7 +76,7 @@ class TestValidator(unittest.TestCase):
 
     def test_rejects(self):
         bad = [
-            "nessun json qui",
+            "no json here",
             '{"action":"rm -rf"}',
             '{"action":"use_tool","tool":"metasploit"}',
             '{"action":"use_tool","tool":"nmap","params":{"profile":"aggressive"}}',
@@ -97,7 +97,7 @@ class TestLLMBrain(unittest.TestCase):
         client = ScriptedClient(["boh", '{"action":"use_tool","tool":"web_recon","params":{}}'])
         d = LLMBrain(client=client).decide("obj", TOOLS, [])
         self.assertEqual(d.tool, "web_recon")
-        self.assertIn("NON VALIDA", client.calls[1])
+        self.assertIn("INVALID", client.calls[1])
 
     def test_gives_up_safely(self):
         client = ScriptedClient(['{"action":"use_tool","tool":"hydra"}'] * 3)
@@ -120,9 +120,9 @@ class TestProviders(unittest.TestCase):
 
     def test_missing_key_and_model(self):
         with self.assertRaises(LLMError):
-            make_client(provider="anthropic")          # niente ANTHROPIC_API_KEY
+            make_client(provider="anthropic")          # no ANTHROPIC_API_KEY
         with self.assertRaises(LLMError):
-            make_client(provider="ollama")             # niente modello
+            make_client(provider="ollama")             # no model
         with self.assertRaises(LLMError):
             make_client(provider="nonesiste")
 

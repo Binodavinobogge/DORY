@@ -1,18 +1,18 @@
-"""Cervello LLM: un vero RAGIONATORE (metodo ReAct), collegabile a QUALSIASI LLM.
+"""LLM brain: a real REASONER (ReAct style) that plugs into ANY LLM.
 
-Un LLM (rete neurale gia' addestrata = machine learning) fa da motore di
-ragionamento. Ad ogni passo gli diamo: l'obiettivo, il menu' degli strumenti
-CON i loro parametri ammessi, e TUTTE le prove raccolte finora (in dettaglio).
-Lui ragiona e risponde con un JSON: un pensiero, poi l'azione (quale strumento
-+ quali parametri) oppure lo stop con una conclusione.
+An LLM (an already-trained neural network = machine learning) acts as the
+reasoning engine. Each step we give it: the objective, the tool menu WITH the
+params each tool allows, and ALL the evidence collected so far (in detail).
+It reasons and answers with JSON: a thought, then the action (which tool +
+which params) or stop with a conclusion.
 
-Quale LLM? Lo decidi tu (vedi `dory/llm/`): Claude, OpenAI, Gemini, Groq,
-OpenRouter, Mistral, DeepSeek, oppure locale con Ollama / LM Studio / llama.cpp.
+Which LLM? Your call (see `dory/llm/`): Claude, OpenAI, Gemini, Groq,
+OpenRouter, Mistral, DeepSeek, or local with Ollama / LM Studio / llama.cpp.
 
-Sicurezza: la risposta del modello passa SEMPRE dal validatore
-(`brain/validate.py`) prima di diventare un'azione. Se non e' valida, il modello
-riceve l'elenco degli errori e puo' correggersi; se continua a sbagliare, DORY
-si ferma invece di eseguire qualcosa di non controllato.
+Safety: the model's answer ALWAYS goes through the validator
+(`brain/validate.py`) before it becomes an action. If it isn't valid, the model
+gets the list of errors and can fix it; if it keeps getting it wrong, DORY
+stops instead of running something unchecked.
 """
 from __future__ import annotations
 
@@ -20,33 +20,33 @@ from ..llm import LLMClient, make_client
 from .base import Brain, Decision
 from .validate import InvalidDecision, parse_decision
 
-SYSTEM_PROMPT = """Sei il cervello di DORY, un agente di penetration test che opera
-SOLO su bersagli autorizzati. Lavori col metodo "ragiona poi agisci".
+SYSTEM_PROMPT = """You are the brain of DORY, a penetration testing agent that works
+ONLY on authorized targets. You use the "reason, then act" method.
 
-Ad ogni turno ricevi: l'obiettivo, l'elenco degli strumenti con i loro parametri
-ammessi, e tutte le prove raccolte finora. Devi scegliere il PROSSIMO passo utile.
+Each turn you get: the objective, the list of tools with their allowed params,
+and all the evidence collected so far. You must pick the NEXT useful step.
 
-Regole:
-- Usa SOLO gli strumenti elencati; non inventarne altri.
-- Puoi impostare i parametri SOLO tra quelli ammessi per quello strumento.
-- Non ripetere uno strumento con gli stessi parametri se l'hai gia' fatto, a meno
-  che un nuovo indizio lo giustifichi.
-- Ragiona in modo metodico: prima capire cos'e' il bersaglio, poi approfondire in
-  base a cio' che emerge (es. tecnologie trovate, porte aperte).
-- Fermati quando l'obiettivo e' ragionevolmente raggiunto o non ci sono passi utili.
+Rules:
+- Use ONLY the tools listed; don't make up others.
+- You may set params ONLY from the ones allowed for that tool.
+- Don't repeat a tool with the same params if you already did, unless a new
+  clue justifies it.
+- Be methodical: first understand what the target is, then dig deeper based
+  on what shows up (e.g. technologies found, open ports).
+- Stop when the objective is reasonably met or there are no useful steps left.
 
-Rispondi SOLO con un oggetto JSON valido, senza testo attorno:
-{"thought": "<il tuo ragionamento>", "action": "use_tool", "tool": "<nome>", "params": {}, "reason": "<motivo breve>"}
-oppure, per fermarti:
-{"thought": "<ragionamento>", "action": "stop", "reason": "<motivo>", "conclusion": "<riassunto di cio' che hai scoperto>"}"""
+Reply ONLY with a valid JSON object, no text around it:
+{"thought": "<your reasoning>", "action": "use_tool", "tool": "<name>", "params": {}, "reason": "<short reason>"}
+or, to stop:
+{"thought": "<reasoning>", "action": "stop", "reason": "<reason>", "conclusion": "<summary of what you found>"}"""
 
 
 class LLMBrain(Brain):
-    """Cervello che chiede la prossima mossa a un LLM a tua scelta.
+    """A brain that asks an LLM of your choice for the next move.
 
-        LLMBrain()                                    # config da env / dory-llm.json
+        LLMBrain()                                    # config from env / dory-llm.json
         LLMBrain(provider="ollama", model="llama3.1")
-        LLMBrain(client=un_client_gia_pronto)
+        LLMBrain(client=a_ready_made_client)
     """
 
     def __init__(self, client: LLMClient | None = None, max_retries: int = 2,
@@ -54,7 +54,7 @@ class LLMBrain(Brain):
         self.client = client or make_client(**llm_options)
         self.max_retries = max_retries
 
-    # comodi per stampare quale modello si sta usando
+    # handy for printing which model is in use
     @property
     def base_url(self) -> str:
         return self.client.base_url
@@ -70,53 +70,53 @@ class LLMBrain(Brain):
             try:
                 return parse_decision(answer, tools)
             except InvalidDecision as e:
-                print(f"[DORY] risposta dell'LLM scartata (tentativo {attempt + 1}): {e}")
+                print(f"[DORY] discarded the LLM's answer (attempt {attempt + 1}): {e}")
                 if attempt == self.max_retries:
                     return Decision(
                         action="stop",
-                        reason=(f"Risposta dell'LLM non valida dopo {attempt + 1} "
-                                f"tentativi: {e}"),
-                        conclusion="Nessuna azione eseguita: DORY esegue solo "
-                                   "decisioni validate.")
-                # gli rimandiamo la sua risposta con gli errori, perche' si corregga
-                user_msg = (f"{user_msg}\n\nLa tua risposta precedente era:\n"
-                            f"{answer[:1500]}\n\nNON VALIDA per questi motivi:\n- "
+                        reason=(f"Invalid LLM answer after {attempt + 1} "
+                                f"attempts: {e}"),
+                        conclusion="No action taken: DORY only runs "
+                                   "validated decisions.")
+                # send its answer back with the errors so it can fix it
+                user_msg = (f"{user_msg}\n\nYour previous answer was:\n"
+                            f"{answer[:1500]}\n\nINVALID for these reasons:\n- "
                             + "\n- ".join(e.errors)
-                            + "\n\nRiprova: rispondi SOLO con un oggetto JSON valido.")
-        raise AssertionError("non raggiungibile")
+                            + "\n\nTry again: reply ONLY with a valid JSON object.")
+        raise AssertionError("unreachable")
 
-    # --- descrive la situazione all'LLM, in dettaglio ---
+    # --- describes the situation to the LLM, in detail ---
     def _build_user_message(self, objective: str, tools: dict, evidence: list) -> str:
-        righe_tool = []
+        tool_lines = []
         for name, t in tools.items():
             ph = t.param_help()
-            par = ("; parametri: " + ", ".join(f"{k} ({v})" for k, v in ph.items())) if ph else "; nessun parametro"
-            righe_tool.append(f"- {name}: {t.description}{par}")
-        menu = "\n".join(righe_tool)
+            par = ("; params: " + ", ".join(f"{k} ({v})" for k, v in ph.items())) if ph else "; no params"
+            tool_lines.append(f"- {name}: {t.description}{par}")
+        menu = "\n".join(tool_lines)
 
         if evidence:
-            blocchi = []
+            blocks = []
             for ev in evidence:
-                extra = self._dettaglio(ev)
-                blocchi.append(f"- {ev.tool} (params={ev.params}) -> {ev.status}: {ev.summary}{extra}")
-            prove = "\n".join(blocchi)
+                extra = self._details(ev)
+                blocks.append(f"- {ev.tool} (params={ev.params}) -> {ev.status}: {ev.summary}{extra}")
+            collected = "\n".join(blocks)
         else:
-            prove = "(nessuna prova ancora)"
+            collected = "(no evidence yet)"
 
-        return (f"OBIETTIVO: {objective}\n\n"
-                f"STRUMENTI DISPONIBILI:\n{menu}\n\n"
-                f"PROVE RACCOLTE FINORA:\n{prove}\n\n"
-                f"Qual e' il prossimo passo? Rispondi solo con il JSON.")
+        return (f"OBJECTIVE: {objective}\n\n"
+                f"AVAILABLE TOOLS:\n{menu}\n\n"
+                f"EVIDENCE SO FAR:\n{collected}\n\n"
+                f"What's the next step? Reply with the JSON only.")
 
-    def _dettaglio(self, ev) -> str:
-        """Aggiunge qualche dato concreto dalla prova, in forma compatta."""
+    def _details(self, ev) -> str:
+        """Adds a few concrete facts from the evidence, compactly."""
         d = ev.data or {}
-        pezzi = []
+        parts = []
         if d.get("technologies"):
-            pezzi.append("tecnologie=" + ", ".join(d["technologies"]))
+            parts.append("technologies=" + ", ".join(d["technologies"]))
         if d.get("status_code"):
-            pezzi.append(f"status={d['status_code']}")
+            parts.append(f"status={d['status_code']}")
         if d.get("stdout"):
             out = " ".join(d["stdout"].split())[:300]
-            pezzi.append(f"output='{out}'")
-        return ("\n    " + " | ".join(pezzi)) if pezzi else ""
+            parts.append(f"output='{out}'")
+        return ("\n    " + " | ".join(parts)) if parts else ""

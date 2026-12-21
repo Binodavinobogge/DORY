@@ -1,11 +1,11 @@
-"""Genera un report leggibile (Markdown) da una run di prove salvate.
+"""Generates a readable (Markdown) report from a saved run of evidence.
 
-L'EvidenceStore salva ogni prova in `evidence/<run>/evidence.jsonl` (una prova
-per riga). Questo modulo rilegge quel file e lo trasforma in un report ordinato
-e leggibile: sintesi in alto, poi il dettaglio di ogni prova. Cosi' il lavoro
-dell'agente diventa un documento che puoi rileggere, allegare o condividere.
+The EvidenceStore saves each piece of evidence in `evidence/<run>/evidence.jsonl`
+(one per line). This module reads that file back and turns it into a tidy,
+readable report: a summary up top, then the detail of each piece. That way the
+agent's work becomes a document you can re-read, attach or share.
 
-Solo libreria standard Python.
+Python standard library only.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any
 
 
 def _latest_run(base_dir: str = "evidence") -> str | None:
-    """Trova la cartella della run piu' recente dentro base_dir."""
+    """Finds the folder of the most recent run inside base_dir."""
     if not os.path.isdir(base_dir):
         return None
     runs = [
@@ -27,7 +27,7 @@ def _latest_run(base_dir: str = "evidence") -> str | None:
 
 
 def load_run(run_dir: str) -> list[dict[str, Any]]:
-    """Legge tutte le prove (una per riga JSON) di una run."""
+    """Reads all the evidence (one JSON line each) of a run."""
     path = os.path.join(run_dir, "evidence.jsonl")
     items: list[dict[str, Any]] = []
     with open(path, encoding="utf-8") as f:
@@ -39,13 +39,13 @@ def load_run(run_dir: str) -> list[dict[str, Any]]:
 
 
 def _excerpt(data: Any, n: int = 12) -> str:
-    """Estrae un breve estratto dell'output grezzo, se c'e'."""
+    """Pulls a short excerpt of the raw output, if any."""
     if not isinstance(data, dict):
         return ""
     if data.get("stdout"):
         lines = [ln for ln in str(data["stdout"]).splitlines() if ln.strip()][:n]
         return "\n".join(lines)
-    # chiavi note degli strumenti Python (web_recon, tls_info, http_paths...)
+    # known keys of the Python tools (web_recon, tls_info, http_paths...)
     known = ["status_code", "title", "technologies", "tls_version",
              "issuer", "not_after", "san", "found_200", "results"]
     parts = [f"{k}: {data[k]}" for k in known if data.get(k)]
@@ -53,7 +53,7 @@ def _excerpt(data: Any, n: int = 12) -> str:
 
 
 def build_markdown(run_id: str, items: list[dict[str, Any]]) -> str:
-    """Costruisce il testo Markdown del report."""
+    """Builds the report's Markdown text."""
     total = len(items)
     ok = sum(1 for e in items if e.get("status") == "ok")
     err = total - ok
@@ -62,35 +62,35 @@ def build_markdown(run_id: str, items: list[dict[str, Any]]) -> str:
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     out: list[str] = []
-    out.append(f"# Report DORY — run `{run_id}`")
+    out.append(f"# DORY report — run `{run_id}`")
     out.append("")
-    out.append(f"> Generato il {now} · DORY · solo per test autorizzati.")
+    out.append(f"> Generated on {now} · DORY · authorized testing only.")
     out.append("")
-    out.append("## Sintesi")
+    out.append("## Summary")
     out.append("")
-    out.append(f"- **Bersaglio/i:** {', '.join(targets) or 'n/d'}")
-    out.append(f"- **Prove raccolte:** {total} (OK: {ok}, errori: {err})")
-    out.append(f"- **Strumenti usati:** {', '.join(tools) or 'n/d'}")
+    out.append(f"- **Target(s):** {', '.join(targets) or 'n/a'}")
+    out.append(f"- **Evidence collected:** {total} (OK: {ok}, errors: {err})")
+    out.append(f"- **Tools used:** {', '.join(tools) or 'n/a'}")
     out.append("")
-    out.append("| # | Esito | Strumento | Bersaglio | Riassunto |")
+    out.append("| # | Result | Tool | Target | Summary |")
     out.append("|---|:-----:|-----------|-----------|-----------|")
     for i, e in enumerate(items, 1):
-        esito = "OK" if e.get("status") == "ok" else "ERR"
+        result = "OK" if e.get("status") == "ok" else "ERR"
         summ = (e.get("summary", "") or "").replace("|", "\\|")[:90]
-        out.append(f"| {i} | {esito} | {e.get('tool','')} | {e.get('target','')} | {summ} |")
+        out.append(f"| {i} | {result} | {e.get('tool','')} | {e.get('target','')} | {summ} |")
     out.append("")
-    out.append("## Dettaglio delle prove")
+    out.append("## Evidence detail")
     out.append("")
     for i, e in enumerate(items, 1):
-        esito = "OK" if e.get("status") == "ok" else "ERRORE"
-        out.append(f"### {i}. {e.get('tool','')} → {e.get('target','')} ({esito})")
+        result = "OK" if e.get("status") == "ok" else "ERROR"
+        out.append(f"### {i}. {e.get('tool','')} → {e.get('target','')} ({result})")
         out.append("")
-        out.append(f"- **Quando:** {e.get('timestamp','')}")
+        out.append(f"- **When:** {e.get('timestamp','')}")
         if e.get("params"):
-            out.append(f"- **Parametri:** `{e['params']}`")
-        out.append(f"- **Riassunto:** {e.get('summary','')}")
+            out.append(f"- **Params:** `{e['params']}`")
+        out.append(f"- **Summary:** {e.get('summary','')}")
         if e.get("error"):
-            out.append(f"- **Errore:** {e['error']}")
+            out.append(f"- **Error:** {e['error']}")
         excerpt = _excerpt(e.get("data", {}))
         if excerpt:
             out.append("")
@@ -99,20 +99,20 @@ def build_markdown(run_id: str, items: list[dict[str, Any]]) -> str:
             out.append("```")
         out.append("")
     out.append("---")
-    out.append("_DORY — uso consentito solo su sistemi di cui hai l'autorizzazione._")
+    out.append("_DORY — use only on systems you are authorized to test._")
     return "\n".join(out)
 
 
 def build_markdown_from_db(db_path: str, run_id: str) -> str:
-    """Costruisce lo stesso report Markdown leggendo le prove dal database SQLite."""
-    from . import db  # import locale: report.py resta usabile anche senza db
+    """Builds the same Markdown report by reading evidence from the SQLite database."""
+    from . import db  # local import: report.py stays usable even without db
 
     items = db.load_evidence(db_path, run_id)
     return build_markdown(run_id, items)
 
 
 def generate_from_db(db_path: str, run_id: str, out_path: str | None = None) -> str:
-    """Genera il report di una run dal database e lo salva. Ritorna il percorso."""
+    """Generates a run's report from the database and saves it. Returns the path."""
     markdown = build_markdown_from_db(db_path, run_id)
     out_path = out_path or f"report-{run_id}.md"
     with open(out_path, "w", encoding="utf-8") as f:
@@ -122,14 +122,14 @@ def generate_from_db(db_path: str, run_id: str, out_path: str | None = None) -> 
 
 def generate(run_dir: str | None = None, base_dir: str = "evidence",
              out_name: str = "report.md") -> str:
-    """Genera il report e lo salva dentro la cartella della run. Ritorna il percorso.
+    """Generates the report and saves it inside the run folder. Returns the path.
 
-    Se run_dir e' None, usa la run piu' recente in base_dir.
+    If run_dir is None, uses the most recent run in base_dir.
     """
     if run_dir is None:
         run_dir = _latest_run(base_dir)
         if run_dir is None:
-            raise FileNotFoundError(f"Nessuna run trovata in '{base_dir}'")
+            raise FileNotFoundError(f"No run found in '{base_dir}'")
     run_id = os.path.basename(run_dir.rstrip("/\\"))
     items = load_run(run_dir)
     markdown = build_markdown(run_id, items)

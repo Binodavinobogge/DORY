@@ -9,7 +9,7 @@
   ╚═════╝  ╚═════╝ ╚═╝  ╚═╝   ╚═╝        |/    '-...-'
 ```
 
-### `[ framework di penetration testing guidato da un LLM ]`
+### `[ LLM-driven penetration testing framework ]`
 
 ![python](https://img.shields.io/badge/python-3.8%2B-00ffd5?style=flat-square&logo=python&logoColor=black)
 ![license](https://img.shields.io/badge/license-MIT-39ff14?style=flat-square)
@@ -21,200 +21,200 @@
 
 > ```
 > ╔══════════════════════════════════════════════════════════════╗
-> ║  [!] SOLO USO AUTORIZZATO / AUTHORIZED USE ONLY              ║
-> ║  Usa DORY SOLO su sistemi di cui hai permesso esplicito:     ║
-> ║  i tuoi, laboratori, CTF, bug bounty nel loro scope.         ║
-> ║  Usarlo su sistemi di terzi senza autorizzazione e' illegale.║
+> ║  [!] AUTHORIZED USE ONLY                                      ║
+> ║  Use DORY ONLY on systems you have explicit permission for:   ║
+> ║  your own, labs, CTFs, bug bounty within their scope.         ║
+> ║  Using it on third-party systems without permission is illegal.║
 > ╚══════════════════════════════════════════════════════════════╝
 > ```
 
-## Cos'e' DORY
+## What DORY is
 
-**DORY** e' un framework di penetration testing con un "cervello" intercambiabile.
-Gli dai un obiettivo su un bersaglio **autorizzato**; lui sceglie gli strumenti
-giusti, li esegue davvero e salva ogni risultato come **prova verificabile**,
-ripetendo il ciclo finche' non ha un quadro completo. Puoi usarlo in tre modi:
+**DORY** is a penetration testing framework with a swappable "brain". You give
+it an objective on an **authorized** target; it picks the right tools, actually
+runs them and saves every result as **verifiable evidence**, repeating the loop
+until it has a full picture. You can use it three ways:
 
-- come **agente autonomo**, che decide da solo il passo successivo;
-- come **cassetta degli attrezzi**, lanciando un singolo strumento alla volta;
-- come **piattaforma**, perche' aggiungere uno strumento nuovo e' una riga di codice.
+- as an **autonomous agent** that decides the next step on its own;
+- as a **toolbox**, running a single tool at a time;
+- as a **platform**, because adding a new tool is one line of code.
 
-E' scritto in **Python**, gira con la sola libreria standard (una sola dipendenza,
-`certifi`) e non serve installare nulla di esotico per iniziare.
+It's written in **Python**, runs on the standard library alone (a single
+dependency, `certifi`), and needs nothing exotic installed to get started.
 
-## Come funziona
+## How it works
 
 ```
-  Obiettivo ─▶ CERVELLO (decide) ─▶ STRUMENTO (azione reale) ─▶ PROVA (salvata)
-                   ▲                                                  │
-                   └──────────────── osserva e ripeti ◀──────────────┘
+  Objective ─▶ BRAIN (decides) ─▶ TOOL (real action) ─▶ EVIDENCE (saved)
+                   ▲                                          │
+                   └──────────── observe and repeat ◀─────────┘
 ```
 
-Il ciclo e' sempre lo stesso: il cervello guarda le prove raccolte finora e
-decide cosa fare, lo strumento esegue l'azione, la prova viene salvata, e si
-ricomincia. Quando il cervello ritiene di aver capito abbastanza, si ferma e
-scrive una conclusione.
+The loop is always the same: the brain looks at the evidence collected so far
+and decides what to do, the tool runs the action, the evidence is saved, and it
+starts over. When the brain reckons it understands enough, it stops and writes
+a conclusion.
 
-## I pezzi di DORY
+## DORY's pieces
 
-**Il cervello** (`dory/brain/`) decide il prossimo passo. Tre versioni, stessa
-interfaccia, si scambiano senza toccare il resto:
+**The brain** (`dory/brain/`) decides the next step. Three versions, same
+interface, swapped without touching the rest:
 
-- `fake` — prova tutti gli strumenti a turno (serve a collaudare il ciclo);
-- `rule` — regole `if/else` sulle prove (es. "se trovo WordPress, lancio wpscan"), gratis e senza modelli;
-- `llm` — un vero LLM ragiona come un pentester, sceglie strumenti **e** parametri e decide quando fermarsi.
+- `fake` — tries every tool in turn (good for testing the loop);
+- `rule` — `if/else` rules over the evidence (e.g. "if I find WordPress, run wpscan"), free and model-free;
+- `llm` — a real LLM reasons like a pentester, picks tools **and** params and decides when to stop.
 
-Il collegamento al modello sta in `dory/llm/`: funziona con **qualsiasi LLM** —
-Claude, OpenAI, Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together, oppure
-**in locale e gratis** con Ollama, LM Studio o llama.cpp. Ogni risposta del
-modello viene **validata** prima di essere eseguita (`dory/brain/validate.py`):
-se è sbagliata, DORY gli chiede di correggersi. Si configura con argomenti,
-con le variabili `DORY_LLM_*`, oppure con un file `dory-llm.json`.
+The model hook-up lives in `dory/llm/`: it works with **any LLM** — Claude,
+OpenAI, Gemini, Groq, OpenRouter, Mistral, DeepSeek, Together, or **locally and
+for free** with Ollama, LM Studio or llama.cpp. Every model answer is
+**validated** before it runs (`dory/brain/validate.py`): if it's wrong, DORY
+asks it to fix itself. Configure it with arguments, the `DORY_LLM_*` variables,
+or a `dory-llm.json` file.
 
-**Gli strumenti** (`dory/tools/`) sono le azioni reali. **60+ strumenti** di
-ricognizione ed enumerazione: 3 scritti in Python (sola lettura, girano sempre)
-e tanti comandi esterni (nmap, nuclei, whatweb, subfinder, nikto, sslscan,
-enum4linux…) avvolti in modo sicuro. Se un comando non e' installato, DORY lo
-salta senza bloccarsi. Il cervello non scrive mai comandi liberi: puo' solo
-scegliere tra "profili" definiti da noi, quindi niente sorprese.
+**The tools** (`dory/tools/`) are the real actions. **60+ recon and enumeration
+tools**: 3 written in Python (read-only, always run) and many external commands
+(nmap, nuclei, whatweb, subfinder, nikto, sslscan, enum4linux…) wrapped safely.
+If a command isn't installed, DORY skips it without breaking. The brain never
+writes free-form commands: it can only choose among "profiles" we define, so no
+surprises.
 
-**Le prove** (`dory/evidence.py`, `dory/db.py`). Ogni azione diventa una prova
-con tutto il contesto (cosa, su cosa, quando, output grezzo). Due modi di
-salvarle, stessa interfaccia:
+**The evidence** (`dory/evidence.py`, `dory/db.py`). Every action becomes a
+piece of evidence with all the context (what, against what, when, raw output).
+Two ways to save it, same interface:
 
-- **file JSONL** — una prova per riga, facile da leggere a mano;
-- **database SQLite** — interrogabile ("tutte le run su questo host", "quante in
-  errore?") e condiviso tra piu' agenti.
+- **JSONL file** — one piece per line, easy to read by hand;
+- **SQLite database** — queryable ("every run on this host", "how many
+  errors?") and shared across several agents.
 
-**Il report** (`dory/report.py`) trasforma le prove di una run in un documento
-**Markdown** leggibile — sintesi in alto, poi il dettaglio di ogni azione — da
-file o dal database.
+**The report** (`dory/report.py`) turns a run's evidence into a readable
+**Markdown** document — summary up top, then the detail of each action — from a
+file or from the database.
 
-**La dashboard web** (`dory/web/`) mostra tutto nel browser: elenco delle run,
-dettaglio delle prove, report. E' in **sola lettura** e gira solo sul tuo
-computer (`127.0.0.1`).
+**The web dashboard** (`dory/web/`) shows everything in the browser: the list of
+runs, the evidence detail, the report. It's **read-only** and runs on your
+machine only (`127.0.0.1`).
 
-**Il multi-agente** (`dory/multi.py`) lancia piu' agenti in parallelo su piu'
-bersagli, ognuno con la sua run nello stesso database.
+**The multi-agent** (`dory/multi.py`) launches several agents in parallel over
+several targets, each with its own run in the same database.
 
-**La sandbox** (`dory/sandbox/`) esegue i comandi con il miglior isolamento
-disponibile — bubblewrap, poi firejail, poi limiti di CPU/memoria — e ti dice
-**sempre** quale ha usato, senza fingere sicurezza che non c'e'.
+**The sandbox** (`dory/sandbox/`) runs commands with the best isolation
+available — bubblewrap, then firejail, then CPU/memory limits — and **always**
+tells you which it used, without faking security that isn't there.
 
-**I moduli offensivi** (`dory/offensive/`) sono la parte "attiva" (brute-force,
-injection) e stanno dietro un doppio lucchetto: vedi la sezione sicurezza.
+**The offensive modules** (`dory/offensive/`) are the "active" part (brute-force,
+injection) and sit behind a double lock: see the security section.
 
-## Avvio rapido (serve solo Python)
+## Quick start (just Python)
 
 ```bash
 pip install -r requirements.txt
 
-# banner + menu interattivo: scrivi il numero e premi invio
+# banner + interactive menu: type the number and press enter
 python -m dory
 
-# un singolo strumento
+# a single tool
 python examples/run_tool.py web_recon scanme.nmap.org
 python examples/run_tool.py nmap scanme.nmap.org profile=service
 
-# l'agente autonomo (cervello a regole, gratis)
+# the autonomous agent (rule-based brain, free)
 python examples/run_agent_rules.py scanme.nmap.org
 
-# report Markdown dall'ultima run
+# Markdown report from the last run
 python examples/make_report.py
 ```
 
-Il menu di `python -m dory` fa le stesse cose senza ricordarsi i comandi:
-agente finto, a regole o con un LLM, un singolo strumento, elenco degli
-strumenti installati, fornitori LLM, report e dashboard. Prima di toccare un
-bersaglio te lo chiede e vuole la conferma che sei autorizzato. Le run finiscono
-in `dory.db`. Se l'input non e' un terminale (script, CI) o con `DORY_NO_MENU=1`
-stampa solo l'elenco dei comandi.
+The `python -m dory` menu does the same things without you remembering the
+commands: fake, rule-based or LLM agent, a single tool, the list of installed
+tools, LLM providers, report and dashboard. Before touching a target it asks for
+it and wants confirmation that you're authorized. Runs end up in `dory.db`. If
+the input isn't a terminal (script, CI) or with `DORY_NO_MENU=1` it just prints
+the list of commands.
 
-> `scanme.nmap.org` e' l'host che il progetto Nmap mette a disposizione apposta
-> per le prove. Anche `127.0.0.1` (il tuo PC) va bene. Non scansionare host di
-> terzi senza autorizzazione.
+> `scanme.nmap.org` is the host the Nmap project provides on purpose for
+> testing. `127.0.0.1` (your machine) is fine too. Don't scan third-party hosts
+> without authorization.
 
-All'avvio DORY stampa il suo banner. Se ti da' fastidio (log, script, CI)
-spegnilo con `DORY_NO_BANNER=1`; con `NO_COLOR=1` resta ma senza colori.
+On startup DORY prints its banner. If it bothers you (logs, scripts, CI) turn
+it off with `DORY_NO_BANNER=1`; with `NO_COLOR=1` it stays but without colors.
 
-### Con un cervello LLM
+### With an LLM brain
 
 ```bash
-python -m dory.llm providers              # elenco dei fornitori supportati
+python -m dory.llm providers              # list the supported providers
 
-# modello locale via Ollama / LM Studio (nessuna chiave, gratis)
+# local model via Ollama / LM Studio (no key, free)
 python examples/run_agent_llm.py scanme.nmap.org --provider ollama --model llama3.1
 ```
 
-Invece degli argomenti puoi usare le variabili `DORY_LLM_PROVIDER`,
-`DORY_LLM_MODEL`, `DORY_LLM_URL`, `DORY_LLM_KEY`, oppure copiare
-`dory-llm.example.json` in `dory-llm.json` (escluso da git: niente chiavi nel
-repo). Verifica il collegamento con `python -m dory.llm check`.
+Instead of arguments you can use the `DORY_LLM_PROVIDER`, `DORY_LLM_MODEL`,
+`DORY_LLM_URL`, `DORY_LLM_KEY` variables, or copy `dory-llm.example.json` to
+`dory-llm.json` (git-ignored: no keys in the repo). Check the connection with
+`python -m dory.llm check`.
 
-### Prove su database + dashboard web
+### Evidence in a database + web dashboard
 
 ```bash
-# salva le prove in SQLite invece che in file JSONL
+# save evidence in SQLite instead of JSONL files
 python examples/run_agent_db.py scanme.nmap.org
 
-# apri la dashboard (sola lettura, solo sul tuo computer)
-python -m dory.web --db dory.db        # poi vai su http://127.0.0.1:8787
+# open the dashboard (read-only, your machine only)
+python -m dory.web --db dory.db        # then go to http://127.0.0.1:8787
 
-# report Markdown direttamente dal database
+# Markdown report straight from the database
 python examples/make_report_db.py
 ```
 
-### Piu' agenti in parallelo
+### Several agents in parallel
 
 ```bash
 python examples/run_multi_agent.py scanme.nmap.org 127.0.0.1 example.com
 ```
 
-## Con Docker (strumenti gia' inclusi, isolato)
+## With Docker (tools included, isolated)
 
 ```bash
 docker build -t dory .
 docker run --rm -v "${PWD}/evidence:/dory/evidence" dory examples/run_agent_rules.py scanme.nmap.org
 ```
 
-## Aggiungere uno strumento
+## Adding a tool
 
-Una riga in `dory/tools/catalog.py`:
+One line in `dory/tools/catalog.py`:
 
 ```python
-CommandTool("whatweb", "whatweb", ["{target}"], "Identifica tecnologie web.")
+CommandTool("whatweb", "whatweb", ["{target}"], "Identifies web technologies.")
 ```
 
-## Sicurezza: come DORY resta uno strumento legittimo
+## Security: how DORY stays a legitimate tool
 
-DORY e' pensato per il pentest **autorizzato**, e il codice lo impone, non solo
-la documentazione:
+DORY is meant for **authorized** pentesting, and the code enforces it, not just
+the docs:
 
-- **Il catalogo automatico fa solo ricognizione.** Niente brute-force, injection
-  o exploit tra gli strumenti che l'agente puo' lanciare da solo.
-- **Nessun comando libero.** Gli strumenti esterni girano come lista di argomenti
-  (mai shell), e il cervello puo' scegliere solo tra profili predefiniti.
-- **I moduli offensivi sono opt-in e con due lucchetti.** Brute-force e injection
-  (`dory/offensive/`) partono solo se:
-  1. fai opt-in esplicito con `DORY_OFFENSIVE=1`, **e**
-  2. il bersaglio e' scritto in un file di **scope** (`dory-scope.txt`): host,
-     dominio o rete di cui hai l'autorizzazione.
+- **The automatic catalog does recon only.** No brute-force, injection or
+  exploits among the tools the agent can launch on its own.
+- **No free-form commands.** External tools run as a list of arguments (never a
+  shell), and the brain can only pick from predefined profiles.
+- **The offensive modules are opt-in with two locks.** Brute-force and injection
+  (`dory/offensive/`) only start if:
+  1. you explicitly opt in with `DORY_OFFENSIVE=1`, **and**
+  2. the target is written in a **scope** file (`dory-scope.txt`): host, domain
+     or network you're authorized for.
 
-  Senza entrambe le cose non esistono nemmeno. E girano **sempre** dentro la
-  sandbox. C'e' anche un'immagine Docker dedicata (`Dockerfile.offensive`).
+  Without both, they don't even exist. And they **always** run inside the
+  sandbox. There's also a dedicated Docker image (`Dockerfile.offensive`).
 
 ```bash
 export DORY_OFFENSIVE=1
-cp dory-scope.example.txt dory-scope.txt   # scrivici i TUOI host autorizzati
-python examples/run_offensive.py <host-nello-scope>
+cp dory-scope.example.txt dory-scope.txt   # write YOUR authorized hosts in it
+python examples/run_offensive.py <host-in-scope>
 ```
 
-## Test
+## Tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-## Licenza
+## License
 
-MIT — vedi [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

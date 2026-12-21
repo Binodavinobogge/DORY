@@ -1,9 +1,9 @@
-# Immagine DORY: Python + strumenti di pentest gia' installati dentro.
-# Cosi' chi usa DORY non deve installare nulla a mano, ed e' tutto isolato.
+# DORY image: Python + pentest tools already installed inside.
+# This way DORY users don't install anything by hand, and it's all isolated.
 FROM python:3.12-slim
 
-# --- Strumenti esterni ---
-# 1) Set "core": pacchetti sempre presenti in Debian. Se manca, il build fallisce.
+# --- External tools ---
+# 1) "core" set: packages always present in Debian. If one is missing, the build fails.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git \
         bubblewrap \
@@ -13,36 +13,36 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         smbclient snmp onesixtyone nbtscan \
         ldap-utils nfs-common \
     && rm -rf /var/lib/apt/lists/*
-# bubblewrap = backend forte per la sandbox di DORY (dory/sandbox):
-# gli strumenti offensivi girano dentro namespace isolati.
+# bubblewrap = strong backend for DORY's sandbox (dory/sandbox):
+# offensive tools run inside isolated namespaces.
 
-# 2) Set "best-effort" apt: utili ma non sempre nei repo. Se manca, si salta
-#    (|| true) senza bloccare il build; a runtime il tool dira' "non installato".
+# 2) apt "best-effort" set: handy but not always in the repos. If missing, it's
+#    skipped (|| true) without breaking the build; at runtime the tool says "not installed".
 RUN apt-get update && for p in \
         whatweb wafw00f dnsrecon enum4linux smbmap ffuf gobuster amass theharvester; do \
         apt-get install -y --no-install-recommends "$p" || true; \
     done && rm -rf /var/lib/apt/lists/*
 
-# 3) Tool in Python installabili via pip (best-effort).
+# 3) Python tools installable via pip (best-effort).
 RUN pip install --no-cache-dir sslyze dirsearch arjun droopescan || true
 
-# NOTA: i tool scritti in Go/Rust (subfinder, httpx, naabu, dnsx, katana,
-# nuclei, assetfinder, gau, gospider, findomain, rustscan, feroxbuster,
-# webanalyze) non sono qui per tenere l'immagine leggera. Si aggiungono quando
-# servono; senza di loro DORY funziona lo stesso (li salta con grazia).
+# NOTE: the Go/Rust tools (subfinder, httpx, naabu, dnsx, katana, nuclei,
+# assetfinder, gau, gospider, findomain, rustscan, feroxbuster, webanalyze)
+# aren't here, to keep the image light. Add them when you need them; without
+# them DORY still works (it skips them gracefully).
 
 WORKDIR /dory
 
-# prima le dipendenze Python (sfrutta la cache di Docker)
+# Python dependencies first (leverages Docker's cache)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# poi il codice di DORY
+# then DORY's code
 COPY . .
 
-# le prove vengono salvate qui: cartella montabile da fuori
+# evidence is saved here: a folder you can mount from outside
 VOLUME ["/dory/evidence"]
 
-# di default lancia l'agente a regole su un bersaglio di test autorizzato
+# by default runs the rule-based agent on an authorized test target
 ENTRYPOINT ["python"]
 CMD ["examples/run_agent_rules.py", "scanme.nmap.org"]
