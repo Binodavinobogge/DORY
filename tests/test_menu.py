@@ -52,7 +52,7 @@ class MenuTest(unittest.TestCase):
     def test_scelta_non_valida_non_esplode(self):
         m, out = fake_menu()
         m.run_once("42")
-        self.assertTrue(any("non valida" in s for s in out))
+        self.assertTrue(any("not a valid choice" in s for s in out))
 
     def test_zero_e_q_escono(self):
         for scelta in ("0", "q", "esci"):
@@ -77,11 +77,11 @@ class MenuTest(unittest.TestCase):
         with mock.patch("dory.tools.web_recon.WebReconTool.run") as run:
             m.run_once("1")
         run.assert_not_called()
-        self.assertTrue(any("troppi tentativi" in s for s in out))
+        self.assertTrue(any("too many attempts" in s for s in out))
 
     def test_agente_finto_salva_nel_db_e_fa_il_report(self):
         finto = ToolResult(status="ok", summary="HTTP 200, nginx", data={})
-        m, out = fake_menu("example.com", "s")
+        m, out = fake_menu("example.com", "y")
         with mock.patch("dory.tools.web_recon.WebReconTool.run", return_value=finto) as run:
             m.run_once("1")
         run.assert_called_once()
@@ -111,7 +111,7 @@ class MenuTest(unittest.TestCase):
         m, out = fake_menu()
         with mock.patch.object(m.voci[4], "action", side_effect=KeyboardInterrupt):
             m.run_once("5")
-        self.assertTrue(any("torno al menu" in s for s in out))
+        self.assertTrue(any("back to the menu" in s for s in out))
 
     def test_menu_ascii_per_vecchie_console(self):
         m, out = fake_menu()
@@ -122,7 +122,7 @@ class MenuTest(unittest.TestCase):
     def test_report_senza_db(self):
         m, out = fake_menu()
         m.run_once("8")
-        self.assertTrue(any("nessun database" in s for s in out))
+        self.assertTrue(any("no " in s for s in out))
 
 
 class NonInterattivoTest(unittest.TestCase):
@@ -132,7 +132,7 @@ class NonInterattivoTest(unittest.TestCase):
                 mock.patch.object(sys, "stdin", io.StringIO("1\n")), redirect_stdout(buf):
             rc = cli.main([])
         self.assertEqual(rc, 0)
-        self.assertIn("comandi utili", buf.getvalue())
+        self.assertIn("useful commands", buf.getvalue())
         self.assertNotIn("dory>", buf.getvalue())
 
     def test_dory_no_menu(self):

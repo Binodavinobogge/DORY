@@ -52,8 +52,8 @@ _FISH = [
     "   |/    '-...-'   ",
 ]
 
-_TAGLINE = "[ framework di penetration testing guidato da un LLM ]"
-_WARNING = "[!] solo su sistemi tuoi o autorizzati"
+_TAGLINE = "[ LLM-driven penetration testing framework ]"
+_WARNING = "[!] only on systems you own or are authorized to test"
 
 
 def _enable_windows_ansi() -> bool:

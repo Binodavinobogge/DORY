@@ -18,7 +18,7 @@ class BannerTest(unittest.TestCase):
         txt = render(subtitle="prova")
         self.assertIn(f"v{__version__}", txt)
         self.assertIn("prova", txt)
-        self.assertIn("autorizzati", txt)
+        self.assertIn("authorized", txt)
         self.assertNotIn("\033[", txt)
 
     def test_versione_ascii_e_davvero_ascii(self):

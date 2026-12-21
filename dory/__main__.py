@@ -16,16 +16,16 @@ from typing import Callable, Optional
 from .banner import CYAN, DIM, GREEN, RED, RESET, _can_encode, _use_color, show_banner
 
 COMANDI = """\
-  comandi utili:
-    python examples/run_agent.py <url>          agente col cervello finto (offline)
-    python examples/run_agent_rules.py <host>   agente a regole
-    python examples/run_agent_llm.py <host>     agente con un LLM vero
-    python examples/run_tool.py <tool> <host>   un solo strumento
-    python -m dory.llm providers                fornitori LLM supportati
-    python -m dory.web --db dory.db             dashboard locale delle run
+  useful commands:
+    python examples/run_agent.py <url>          agent with the fake brain (offline)
+    python examples/run_agent_rules.py <host>   rule-based agent
+    python examples/run_agent_llm.py <host>     agent with a real LLM
+    python examples/run_tool.py <tool> <host>   run a single tool
+    python -m dory.llm providers                supported LLM providers
+    python -m dory.web --db dory.db             local dashboard of your runs
 
-  python -m dory da terminale apre il menu interattivo (DORY_NO_MENU=1 per non aprirlo).
-  DORY_NO_BANNER=1 per nascondere il banner, NO_COLOR=1 per togliere i colori.
+  python -m dory in a terminal opens the interactive menu (DORY_NO_MENU=1 to skip it).
+  DORY_NO_BANNER=1 hides the banner, NO_COLOR=1 turns colors off.
 """
 
 DB_PATH = "dory.db"
@@ -64,16 +64,16 @@ class Menu:
         self.color = color
         self.unicode = unicode  # False: cornice tutta ASCII (vecchie console)
         self.voci = [
-            Voce("1", "agente col cervello finto  (offline, gratis)", _azione_fake),
-            Voce("2", "agente a regole            (gratis, piu' strumenti)", _azione_regole),
-            Voce("3", "agente con un LLM vero     (scegli il modello)", _azione_llm),
-            Voce("4", "un solo strumento", _azione_strumento),
-            Voce("5", "elenco strumenti           (quali sono installati)", _azione_elenco),
-            Voce("6", "fornitori LLM supportati", _azione_providers),
-            Voce("7", "prova il collegamento all'LLM", _azione_check_llm),
-            Voce("8", "report dell'ultima run     (dal database)", _azione_report),
-            Voce("9", "dashboard web              (solo locale)", _azione_web),
-            Voce("0", "esci", _azione_esci),
+            Voce("1", "agent, fake brain     (offline, free)", _azione_fake),
+            Voce("2", "agent, rule-based     (free, more tools)", _azione_regole),
+            Voce("3", "agent, real LLM       (pick your model)", _azione_llm),
+            Voce("4", "run a single tool", _azione_strumento),
+            Voce("5", "list tools            (which are installed)", _azione_elenco),
+            Voce("6", "supported LLM providers", _azione_providers),
+            Voce("7", "test the LLM connection", _azione_check_llm),
+            Voce("8", "last run report       (from the database)", _azione_report),
+            Voce("9", "web dashboard         (local only)", _azione_web),
+            Voce("0", "exit", _azione_esci),
         ]
 
     # ---------------------------------------------------------------- output
@@ -90,23 +90,23 @@ class Menu:
             raise _Esci()
 
     def confirm(self, question: str) -> bool:
-        return self.ask(f"  {question} [s/N] ").lower() in ("s", "si", "sì", "y", "yes")
+        return self.ask(f"  {question} [y/N] ").lower() in ("y", "yes", "s", "si", "sì")
 
-    def ask_target(self, hint: str = "es. scanme.nmap.org") -> Optional[str]:
+    def ask_target(self, hint: str = "e.g. scanme.nmap.org") -> Optional[str]:
         """Chiede il bersaglio e la conferma di autorizzazione. None = annullato."""
         for _ in range(3):
-            t = self.ask(f"  bersaglio ({hint}, invio per annullare): ")
+            t = self.ask(f"  target ({hint}, enter to cancel): ")
             if not t:
-                self.say("  annullato.")
+                self.say("  cancelled.")
                 return None
             if valid_target(t):
                 break
-            self.say(self.paint(RED, "  bersaglio non valido: usa un host, un IP o un URL, senza spazi."))
+            self.say(self.paint(RED, "  invalid target: use a host, an IP or a URL, no spaces."))
         else:
-            self.say("  troppi tentativi, torno al menu.")
+            self.say("  too many attempts, back to the menu.")
             return None
-        if not self.confirm(f"sei AUTORIZZATO a testare {t}?"):
-            self.say("  ok, non faccio niente.")
+        if not self.confirm(f"are you AUTHORIZED to test {t}?"):
+            self.say("  ok, doing nothing.")
             return None
         return t
 
@@ -133,16 +133,16 @@ class Menu:
             choice = "0"
         voce = next((v for v in self.voci if v.key == choice), None)
         if voce is None:
-            self.say(self.paint(RED, f"  scelta '{choice}' non valida: scrivi un numero da 0 a 9."))
+            self.say(self.paint(RED, f"  '{choice}' is not a valid choice: type a number from 0 to 9."))
             return
         try:
             voce.action(self)
         except _Esci:
             raise
         except KeyboardInterrupt:
-            self.say("\n  interrotto, torno al menu.")
+            self.say("\n  interrupted, back to the menu.")
         except Exception as e:  # un'azione rotta non deve chiudere DORY
-            self.say(self.paint(RED, f"  errore: {e}"))
+            self.say(self.paint(RED, f"  error: {e}"))
 
     def loop(self) -> None:
         while True:
@@ -157,7 +157,7 @@ class Menu:
             self.run_once(choice)
             if choice.lower() in self._valid_keys():
                 try:
-                    self.ask(self.paint(DIM, "  (invio per tornare al menu) "))
+                    self.ask(self.paint(DIM, "  (press enter to go back to the menu) "))
                 except KeyboardInterrupt:
                     raise _Esci()
 
@@ -174,8 +174,8 @@ def _installed(tools: dict) -> dict:
 
 
 def _fine_run(m: Menu, store) -> None:
-    m.say(f"\n  prove salvate in {DB_PATH} (run {store.run_id})")
-    m.say("  guardale con la voce [9] oppure il report con la [8].")
+    m.say(f"\n  evidence saved in {DB_PATH} (run {store.run_id})")
+    m.say("  view it with option [9], or get the report with [8].")
 
 
 def _azione_fake(m: Menu) -> None:
@@ -183,10 +183,10 @@ def _azione_fake(m: Menu) -> None:
     from .brain.fake_brain import FakeBrain
     from .tools.web_recon import WebReconTool
 
-    target = m.ask_target("es. https://example.com")
+    target = m.ask_target("e.g. https://example.com")
     if not target:
         return
-    objective = "Scopri le tecnologie del sito"
+    objective = "Find out which technologies the site uses"
     store = _store(objective, target)
     agent = Agent(FakeBrain(), {"web_recon": WebReconTool()}, store, log=m.say)
     m.say(agent.run(objective=objective, target=target))
@@ -201,7 +201,7 @@ def _azione_regole(m: Menu) -> None:
     target = m.ask_target()
     if not target:
         return
-    objective = "Ricognizione di base del bersaglio"
+    objective = "Basic reconnaissance of the target"
     store = _store(objective, target)
     agent = Agent(RuleBrain(), default_tools(), store, log=m.say)
     m.say(agent.run(objective=objective, target=target))
@@ -214,26 +214,26 @@ def _azione_llm(m: Menu) -> None:
     from .llm import LLMError
     from .tools.catalog import default_tools
 
-    m.say("  lascia vuoto per usare la configurazione attuale (env / dory-llm.json).")
-    provider = m.ask("  fornitore (es. ollama, lmstudio, anthropic, openai): ") or None
-    model = m.ask("  modello: ") or None
+    m.say("  leave empty to use the current config (env / dory-llm.json).")
+    provider = m.ask("  provider (e.g. ollama, lmstudio, anthropic, openai): ") or None
+    model = m.ask("  model: ") or None
     try:
         brain = LLMBrain(provider=provider, model=model)
     except LLMError as e:
-        m.say(m.paint(RED, f"  configurazione LLM non valida: {e}"))
+        m.say(m.paint(RED, f"  invalid LLM config: {e}"))
         return
     target = m.ask_target()
     if not target:
         return
-    objective = ("Ricognizione del bersaglio: tecnologie, servizi esposti "
-                 "e punti da approfondire")
+    objective = ("Reconnaissance of the target: technologies, exposed services "
+                 "and things worth a closer look")
     store = _store(objective, target)
     agent = Agent(brain, _installed(default_tools()), store, log=m.say)
     try:
         m.say(agent.run(objective=objective, target=target))
     except LLMError as e:
-        m.say(m.paint(RED, f"  l'LLM non risponde: {e}"))
-        m.say("  prova prima la voce [7].")
+        m.say(m.paint(RED, f"  the LLM is not answering: {e}"))
+        m.say("  try option [7] first.")
         return
     _fine_run(m, store)
 
@@ -243,36 +243,36 @@ def _azione_strumento(m: Menu) -> None:
 
     tools = default_tools()
     nomi = sorted(tools)
-    m.say("  strumenti: " + ", ".join(nomi))
-    name = m.ask("  quale strumento? ")
+    m.say("  tools: " + ", ".join(nomi))
+    name = m.ask("  which tool? ")
     if not name:
         return
     if name not in tools:
-        m.say(m.paint(RED, f"  '{name}' non e' nel catalogo."))
+        m.say(m.paint(RED, f"  '{name}' is not in the catalog."))
         return
     tool = tools[name]
     if getattr(tool, "binary", None) and not shutil.which(tool.binary):
-        m.say(m.paint(RED, f"  '{tool.binary}' non e' installato su questo PC."))
+        m.say(m.paint(RED, f"  '{tool.binary}' is not installed on this machine."))
         return
     params = {}
     for p, desc in (tool.param_help() or {}).items():
-        v = m.ask(f"  {p} ({desc}) [invio = default]: ")
+        v = m.ask(f"  {p} ({desc}) [enter = default]: ")
         if v:
             params[p] = v
     target = m.ask_target()
     if not target:
         return
-    store = _store(f"strumento singolo: {name}", target)
-    m.say(f"  eseguo {name} su {target} ...")
+    store = _store(f"single tool: {name}", target)
+    m.say(f"  running {name} on {target} ...")
     result = tool.run(target, **params)
     store.record(name, target, result, params)
-    m.say(f"  esito: {result.status}")
+    m.say(f"  result: {result.status}")
     m.say(f"  {result.summary}")
     out = (result.data or {}).get("stdout")
     if out:
         m.say(out.strip()[:3000])
     if result.error:
-        m.say(m.paint(RED, f"  errore: {result.error}"))
+        m.say(m.paint(RED, f"  error: {result.error}"))
     _fine_run(m, store)
 
 
@@ -284,32 +284,32 @@ def _azione_elenco(m: Menu) -> None:
     for n in sorted(tools):
         mark = m.paint(GREEN, "[ok]") if n in pronti else m.paint(DIM, "[--]")
         m.say(f"  {mark} {n}")
-    m.say(f"\n  {len(pronti)} installati su {len(tools)} nel catalogo.")
+    m.say(f"\n  {len(pronti)} installed out of {len(tools)} in the catalog.")
 
 
 def _azione_providers(m: Menu) -> None:
     from .llm import PROVIDERS
 
     for p in PROVIDERS.values():
-        chiave = p.key_env or "nessuna chiave"
+        chiave = p.key_env or "no key"
         m.say(f"  {p.name:<11} {p.kind:<9} {chiave:<20} {p.note}")
 
 
 def _azione_check_llm(m: Menu) -> None:
     from .llm import LLMError, make_client
 
-    provider = m.ask("  fornitore [invio = config attuale]: ") or None
-    model = m.ask("  modello [invio = default]: ") or None
+    provider = m.ask("  provider [enter = current config]: ") or None
+    model = m.ask("  model [enter = default]: ") or None
     try:
         kw = {k: v for k, v in (("provider", provider), ("model", model)) if v}
         client = make_client(**kw)
-        m.say(f"  provo {client.describe()} ...")
-        reply = client.chat("Rispondi solo con la parola: OK", "Sei raggiungibile?")
+        m.say(f"  trying {client.describe()} ...")
+        reply = client.chat("Reply with the single word: OK", "Are you reachable?")
     except LLMError as e:
-        m.say(m.paint(RED, f"  errore: {e}"))
+        m.say(m.paint(RED, f"  error: {e}"))
         return
-    m.say(f"  risposta: {reply.strip()[:200]}")
-    m.say(m.paint(GREEN, "  collegamento OK."))
+    m.say(f"  reply: {reply.strip()[:200]}")
+    m.say(m.paint(GREEN, "  connection OK."))
 
 
 def _azione_report(m: Menu) -> None:
@@ -317,23 +317,23 @@ def _azione_report(m: Menu) -> None:
     from .report import generate_from_db
 
     if not os.path.exists(DB_PATH):
-        m.say(f"  nessun database {DB_PATH} qui: fai prima una run (voci 1-4).")
+        m.say(f"  no {DB_PATH} database here: do a run first (options 1-4).")
         return
     runs = list_runs(DB_PATH)
     if not runs:
-        m.say("  il database e' vuoto: fai prima una run.")
+        m.say("  the database is empty: do a run first.")
         return
     run_id = runs[0]["run_id"]
     out = f"report-{run_id}.md"
     path = generate_from_db(DB_PATH, run_id, out_path=out)
-    m.say(f"  report della run {run_id} salvato in {path or out}")
+    m.say(f"  report of run {run_id} saved to {path or out}")
 
 
 def _azione_web(m: Menu) -> None:
     from .web.server import serve
 
-    m.say("  la dashboard ascolta solo su questo PC. Ctrl+C per tornare al menu.")
-    if not m.confirm("avvio la dashboard su http://127.0.0.1:8787 ?"):
+    m.say("  the dashboard only listens on this machine. Ctrl+C to go back to the menu.")
+    if not m.confirm("start the dashboard on http://127.0.0.1:8787?"):
         return
     serve(db_path=DB_PATH, host="127.0.0.1", port=8787)
 
@@ -364,7 +364,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         menu.loop()
     except (_Esci, KeyboardInterrupt):
         pass
-    print("\n  ciao, alla prossima. [solo su sistemi autorizzati]")
+    print("\n  bye, see you next time. [authorized systems only]")
     return 0
 
 
