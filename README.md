@@ -1,12 +1,12 @@
 <div align="center">
 
 ```
-    ██████╗  ██████╗ ██████╗ ██╗   ██╗
-    ██╔══██╗██╔═══██╗██╔══██╗╚██╗ ██╔╝
-    ██║  ██║██║   ██║██████╔╝ ╚████╔╝
-    ██║  ██║██║   ██║██╔══██╗  ╚██╔╝
-    ██████╔╝╚██████╔╝██║  ██║   ██║
-    ╚═════╝  ╚═════╝ ╚═╝  ╚═╝   ╚═╝
+  ██████╗  ██████╗ ██████╗ ██╗   ██╗               o
+  ██╔══██╗██╔═══██╗██╔══██╗╚██╗ ██╔╝     |\    .-'''-. o
+  ██║  ██║██║   ██║██████╔╝ ╚████╔╝      | \  /  )))  \
+  ██║  ██║██║   ██║██╔══██╗  ╚██╔╝       |  >|  )))  o >
+  ██████╔╝╚██████╔╝██║  ██║   ██║        | /  \  )))  /
+  ╚═════╝  ╚═════╝ ╚═╝  ╚═╝   ╚═╝        |/    '-...-'
 ```
 
 ### `[ framework di penetration testing guidato da un LLM ]`
@@ -109,6 +109,9 @@ injection) e stanno dietro un doppio lucchetto: vedi la sezione sicurezza.
 ```bash
 pip install -r requirements.txt
 
+# banner + comandi principali
+python -m dory
+
 # un singolo strumento
 python examples/run_tool.py web_recon scanme.nmap.org
 python examples/run_tool.py nmap scanme.nmap.org profile=service
@@ -123,6 +126,9 @@ python examples/make_report.py
 > `scanme.nmap.org` e' l'host che il progetto Nmap mette a disposizione apposta
 > per le prove. Anche `127.0.0.1` (il tuo PC) va bene. Non scansionare host di
 > terzi senza autorizzazione.
+
+All'avvio DORY stampa il suo banner. Se ti da' fastidio (log, script, CI)
+spegnilo con `DORY_NO_BANNER=1`; con `NO_COLOR=1` resta ma senza colori.
 
 ### Con un cervello LLM
 
