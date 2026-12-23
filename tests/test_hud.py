@@ -229,5 +229,44 @@ class TestMenuHud(unittest.TestCase):
         self.assertIn("REPORT", out)
 
 
+class TestSoundNeverBlocks(unittest.TestCase):
+    """On Windows a sound call froze the whole HUD: audio must never block."""
+
+    def _stuck_player(self):
+        p = SoundPlayer(enabled=False)
+        gate = threading.Event()
+        p.enabled, p.music = True, True
+        p.paths = {n: n for n in ("boot", "decide", "execute", "found",
+                                  "evidence", "error", "stop", "loop")}
+        p._backend = lambda path: gate.wait(30)      # a driver that hangs
+        p._music_start_now = lambda path: gate.wait(30)
+        p._worker = threading.Thread(target=p._work, daemon=True)
+        p._worker.start()
+        return p, gate
+
+    def test_stuck_driver(self):
+        import time
+        p, gate = self._stuck_player()
+        s = app.HudState("lab", RuleBrain(), sound=p, pace=0)
+        t0 = time.monotonic()
+        p.start_music()
+        for _ in range(100):                # far more than the queue holds
+            s.on_event("decide", {"step": 1})
+            s.on_event("execute", {"tool": "nmap", "command": "nmap lab"})
+        app.render(s, 140, 44, t=0.0)       # the screen can still take the lock
+        p.close(timeout=0.2)
+        self.assertLess(time.monotonic() - t0, 2.0)
+        gate.set()
+
+    def test_lock_free_while_playing(self):
+        p, gate = self._stuck_player()
+        s = app.HudState("lab", RuleBrain(), sound=p, pace=0)
+        s.on_event("start", {"max_steps": 3})
+        self.assertTrue(s.lock.acquire(timeout=0.5))
+        s.lock.release()
+        p.close(timeout=0.2)
+        gate.set()
+
+
 if __name__ == "__main__":
     unittest.main()
