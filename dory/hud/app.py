@@ -75,6 +75,7 @@ class HudState:
                  menu_key: str = "", sound: Optional[SoundPlayer] = None,
                  db_path: Optional[str] = None, pace: Optional[float] = None) -> None:
         self.lock = threading.RLock()
+        self._pending_beeps: list[str] = []
         # the rule brain decides in microseconds and some tools finish in a few
         # ms: hold each phase on screen for a moment so the loop is readable.
         # DORY_HUD_PACE=0 runs at full speed.
@@ -114,8 +115,16 @@ class HudState:
 
     # -- helpers ------------------------------------------------------------
     def _beep(self, name: str) -> None:
+        # never touch audio while holding the lock: just remember it, it's
+        # sent once the lock is released (see on_event)
+        self._pending_beeps.append(name)
+
+    def _flush_beeps(self) -> None:
+        with self.lock:
+            names, self._pending_beeps = self._pending_beeps, []
         if self.sound is not None:
-            self.sound.play(name)
+            for n in names:
+                self.sound.play(n)
 
     def add_log(self, text: str, kind: str = "") -> None:
         with self.lock:
@@ -143,6 +152,7 @@ class HudState:
     # -- the agent's events --------------------------------------------------
     def on_event(self, name: str, data: dict) -> None:
         self._handle(name, data)
+        self._flush_beeps()
         hold = {"start": 0.9, "decide": 0.7, "execute": 0.45, "evidence": 0.8}.get(name, 0.0)
         if hold and self.pace:
             time.sleep(hold * self.pace)   # runs in the agent's thread
@@ -185,7 +195,7 @@ class HudState:
                 self._refresh_counts()
                 self._beep("evidence" if status == "ok" else "error")
                 if fresh:
-                    threading.Timer(0.35, self._beep, ("found",)).start()
+                    threading.Timer(0.35, self._found_later).start()
             elif name == "stop":
                 self.conclusion = data.get("conclusion") or data.get("reason") or ""
             elif name == "end":
@@ -194,6 +204,10 @@ class HudState:
                 self.t_end = now
                 self._refresh_counts()
                 self._beep("stop")
+
+    def _found_later(self) -> None:
+        if self.sound is not None:
+            self.sound.play("found")
 
     def elapsed(self) -> float:
         return (self.t_end or time.monotonic()) - self.t0
@@ -584,6 +598,7 @@ class Screen:
         self._prev: list[str] = []
         self._size = (0, 0)
         self._thread: Optional[threading.Thread] = None
+        self.error = ""   # last drawing error, printed after the HUD closes
 
     def __enter__(self) -> "Screen":
         if os.name == "nt":
@@ -623,8 +638,10 @@ class Screen:
         while not self._stop.is_set():
             try:
                 self.draw()
-            except Exception:
-                pass
+            except Exception as e:
+                if not self.error:
+                    import traceback
+                    self.error = f"{type(e).__name__}: {e}\n" + traceback.format_exc(limit=4)
             self._stop.wait(1.0 / self.fps)
 
 
@@ -642,6 +659,11 @@ def hud_supported(stream=None) -> bool:
 
 
 # ======================================================================= run
+def screen_error(scope: dict) -> str:
+    scr = scope.get("screen")
+    return getattr(scr, "error", "") if scr is not None else ""
+
+
 def run_with_hud(agent_factory: Callable[[Callable[[str], None],
                                           Callable[[str, dict], None],
                                           threading.Event], Any],
@@ -673,7 +695,7 @@ def run_with_hud(agent_factory: Callable[[Callable[[str], None],
     worker = threading.Thread(target=_work, daemon=True)
     player.start_music()
     try:
-        with Screen(state):
+        with Screen(state) as screen:
             worker.start()
             try:
                 while worker.is_alive():
@@ -692,6 +714,10 @@ def run_with_hud(agent_factory: Callable[[Callable[[str], None],
                 raise
     finally:
         player.close()
+        if screen_error(locals()):
+            sys.stderr.write("\n[DORY] the HUD hit a drawing error (the run itself went on):\n"
+                             + screen_error(locals()) + "\n"
+                             "  run with --no-hud or DORY_NO_HUD=1 meanwhile, and report it.\n")
     if "error" in result:
         raise result["error"]
     return result.get("report", "")

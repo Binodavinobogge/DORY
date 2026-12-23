@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 import os
+import queue
 import random
 import shutil
 import struct
@@ -173,7 +174,13 @@ def _env_on(name: str) -> bool:
 
 
 class SoundPlayer:
-    """Plays the HUD effects. Never raises: no audio = silence."""
+    """Plays the HUD effects. Never raises and never blocks: no audio = silence.
+
+    Every audio call (winsound, MCI, afplay...) runs on ONE background thread
+    fed by a queue. The agent and the screen only drop a name in the queue, so
+    a slow or stuck sound driver can never freeze the run or the HUD (on
+    Windows that's exactly what happened when the effects were played inline).
+    """
 
     def __init__(self, enabled: bool = True, music: bool = True) -> None:
         self.enabled = enabled and _env_on("DORY_SOUND")
@@ -185,6 +192,8 @@ class SoundPlayer:
         self._mci_n = 0
         self._music_on = False
         self._last: dict[str, float] = {}
+        self._queue: "queue.Queue[tuple[str, str]]" = queue.Queue(maxsize=32)
+        self._worker: Optional[threading.Thread] = None
         if not self.enabled:
             return
         try:
@@ -194,12 +203,42 @@ class SoundPlayer:
             self._backend = None
         if self._backend is None:
             self.enabled = False
+            return
+        self._worker = threading.Thread(target=self._work, name="dory-sound", daemon=True)
+        self._worker.start()
 
     @property
     def backend_name(self) -> str:
         return getattr(self, "_name", "none")
 
-    # backends ------------------------------------------------------------
+    # the audio thread ------------------------------------------------------
+    def _work(self) -> None:
+        while True:
+            kind, arg = self._queue.get()
+            if kind == "quit":
+                return
+            try:
+                if kind == "play" and self._backend is not None:
+                    self._backend(arg)
+                elif kind == "music_on":
+                    self._music_start_now(arg)
+                elif kind == "music_off":
+                    self._music_stop_now()
+                elif kind == "close":
+                    self._music_stop_now()
+                    self._close_now()
+            except Exception:
+                pass
+
+    def _send(self, kind: str, arg: str = "") -> None:
+        if self._worker is None:
+            return
+        try:
+            self._queue.put_nowait((kind, arg))
+        except queue.Full:
+            pass  # the driver is behind: skip this sound, never wait
+
+    # backends (called only from the audio thread) ---------------------------
     def _pick_backend(self) -> Optional[Callable[[str], None]]:
         if sys.platform.startswith("win"):
             try:
@@ -234,31 +273,11 @@ class SoundPlayer:
             winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC
                                | winsound.SND_NODEFAULT)
 
-    # api -----------------------------------------------------------------
-    def play(self, name: str, min_gap: float = 0.06) -> None:
-        if not self.enabled or self._backend is None or name not in self.paths:
-            return
-        now = time.monotonic()
-        if now - self._last.get(name, 0.0) < min_gap:
-            return  # don't machine-gun the same sound
-        self._last[name] = now
-        try:
-            self._backend(self.paths[name])
-        except Exception:
-            pass
-
-    def start_music(self) -> None:
-        if not (self.enabled and self.music and "loop" in self.paths):
-            return
-        path = self.paths["loop"]
-        self._music_on = True
+    def _music_start_now(self, path: str) -> None:
         if sys.platform.startswith("win"):
-            try:
-                import winsound
-                winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC
-                                   | winsound.SND_LOOP | winsound.SND_NODEFAULT)
-            except Exception:
-                pass
+            import winsound
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC
+                               | winsound.SND_LOOP | winsound.SND_NODEFAULT)
             return
         self._loop_stop.clear()
 
@@ -273,27 +292,46 @@ class SoundPlayer:
                     return
         threading.Thread(target=_run, daemon=True).start()
 
-    def stop_music(self) -> None:
-        self._music_on = False
+    def _music_stop_now(self) -> None:
         if sys.platform.startswith("win"):
-            try:
-                import winsound
-                winsound.PlaySound(None, 0)
-            except Exception:
-                pass
+            import winsound
+            winsound.PlaySound(None, 0)
             return
         self._loop_stop.set()
         if self._loop_proc and self._loop_proc.poll() is None:
-            try:
-                self._loop_proc.terminate()
-            except Exception:
-                pass
+            self._loop_proc.terminate()
 
-    def close(self) -> None:
-        self.stop_music()
+    def _close_now(self) -> None:
         if sys.platform.startswith("win") and getattr(self, "_mci", None):
             for i in range(8):
-                try:
-                    self._mci(f"close dory{i}", None, 0, None)
-                except Exception:
-                    pass
+                self._mci(f"close dory{i}", None, 0, None)
+
+    # api (any thread, returns at once) ---------------------------------------
+    def play(self, name: str, min_gap: float = 0.06) -> None:
+        if not self.enabled or name not in self.paths:
+            return
+        now = time.monotonic()
+        if now - self._last.get(name, 0.0) < min_gap:
+            return  # don't machine-gun the same sound
+        self._last[name] = now
+        self._send("play", self.paths[name])
+
+    def start_music(self) -> None:
+        if not (self.enabled and self.music and "loop" in self.paths):
+            return
+        self._music_on = True
+        self._send("music_on", self.paths["loop"])
+
+    def stop_music(self) -> None:
+        self._music_on = False
+        self._send("music_off")
+
+    def close(self, timeout: float = 1.0) -> None:
+        """Stops everything. Waits at most `timeout` seconds, then lets go."""
+        if self._worker is None:
+            return
+        self._music_on = False
+        self._send("close")
+        self._send("quit")
+        self._worker.join(timeout)
+        self._worker = None
