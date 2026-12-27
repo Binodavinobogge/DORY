@@ -79,11 +79,14 @@ class MenuTest(unittest.TestCase):
         run.assert_not_called()
         self.assertTrue(any("too many attempts" in s for s in out))
 
-    def test_fake_agent_saves_to_db_and_makes_report(self):
+    def test_agent_saves_to_db_and_makes_report(self):
+        from dory.tools.web_recon import WebReconTool
+        only = {"web_recon": WebReconTool()}  # rule brain: web_recon then stop
         finto = ToolResult(status="ok", summary="HTTP 200, nginx", data={})
         m, out = fake_menu("example.com", "y")
-        with mock.patch("dory.tools.web_recon.WebReconTool.run", return_value=finto) as run:
-            m.run_once("1")
+        with mock.patch("dory.tools.catalog.default_tools", return_value=only), \
+                mock.patch("dory.tools.web_recon.WebReconTool.run", return_value=finto) as run:
+            m.run_once("1")  # option 1 = rule-based agent
         run.assert_called_once()
         self.assertTrue(os.path.exists(self.db))
 
@@ -96,7 +99,7 @@ class MenuTest(unittest.TestCase):
         os.chdir(self.tmp.name)
         try:
             m2, out2 = fake_menu()
-            m2.run_once("8")
+            m2.run_once("6")  # option 6 = last run report
             self.assertTrue(any(f.startswith("report-") for f in os.listdir(".")))
         finally:
             os.chdir(cwd)
@@ -121,7 +124,7 @@ class MenuTest(unittest.TestCase):
 
     def test_report_without_db(self):
         m, out = fake_menu()
-        m.run_once("8")
+        m.run_once("6")
         self.assertTrue(any("no " in s for s in out))
 
 
