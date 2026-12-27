@@ -28,9 +28,23 @@ class RuleBrain(Brain):
                             reason="Spotted WordPress: digging deeper with wpscan.")
 
         # RULE 3: port scan with nmap (if available and not done)
+        # the site answered: look at the usual paths and at the certificate
+        web_ok = any(ev.tool == "web_recon" and ev.status == "ok" for ev in evidence)
+        https = any(ev.tool == "web_recon" and ev.status == "ok"
+                    and str((ev.data or {}).get("final_url", "")).startswith("https://")
+                    for ev in evidence)
+        if web_ok and "http_paths" in tools and "http_paths" not in done:
+            return Decision("use_tool", "http_paths",
+                            reason="The site answers: checking the usual paths.")
+        if https and "tls_info" in tools and "tls_info" not in done:
+            return Decision("use_tool", "tls_info",
+                            reason="It speaks HTTPS: reading the TLS certificate.")
+
         if "nmap" in tools and "nmap" not in done:
-            return Decision("use_tool", "nmap",
-                            reason="Checking open ports with nmap.")
+            params = {"profile": "service"} if "service" in getattr(
+                tools["nmap"], "profiles", {}) else {}
+            return Decision("use_tool", "nmap", params=params,
+                            reason="Checking open ports and service versions with nmap.")
 
         # RULE 4: nothing else useful to do -> stop
         return Decision("stop", reason="Basic recon complete.")

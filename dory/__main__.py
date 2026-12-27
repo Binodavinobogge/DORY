@@ -25,6 +25,9 @@ COMANDI = """\
     python -m dory.web --db dory.db             local dashboard of your runs
 
   python -m dory in a terminal opens the interactive menu (DORY_NO_MENU=1 to skip it).
+  agent runs open the live HUD: --no-hud (or DORY_NO_HUD=1) for plain text,
+  --mute (or DORY_SOUND=0) for no sound, DORY_MUSIC=0 for effects only.
+  python -m dory.hud <target> runs one agent straight into the HUD.
   DORY_NO_BANNER=1 hides the banner, NO_COLOR=1 turns colors off.
 """
 
@@ -58,11 +61,15 @@ class Menu:
 
     def __init__(self, input_fn: Callable[[str], str] = input,
                  out: Optional[Callable[[str], None]] = None,
-                 color: bool = False, unicode: bool = True) -> None:
+                 color: bool = False, unicode: bool = True,
+                 hud: bool = False, sound: bool = True) -> None:
         self._input = input_fn
         self._out = out or (lambda s: print(s, flush=True))
         self.color = color
         self.unicode = unicode  # False: all-ASCII frame (old consoles)
+        self.hud = hud          # True: agent runs open the live HUD
+        self.sound = sound
+        self.last_choice = ""
         self.voci = [
             Voce("1", "agent, rule-based     (free, more tools)", _azione_regole),
             Voce("2", "agent, real LLM       (pick your model)", _azione_llm),
@@ -133,6 +140,7 @@ class Menu:
         if voce is None:
             self.say(self.paint(RED, f"  '{choice}' is not a valid choice: type a number from 0 to 7."))
             return
+        self.last_choice = choice
         try:
             voce.action(self)
         except _Esci:
@@ -171,13 +179,37 @@ def _installed(tools: dict) -> dict:
             if not getattr(t, "binary", None) or shutil.which(t.binary)}
 
 
+def _run_agent(m: Menu, brain, tools: dict, objective: str, target: str,
+               store) -> None:
+    """Runs the agent: inside the live HUD when the terminal can, else plain."""
+    from .agent import Agent
+
+    if m.hud:
+        from .hud import run_with_hud
+
+        voce = next((v for v in m.voci if v.key == m.last_choice), None)
+        intro = ["$ python -m dory", "",
+                 f"dory> {m.last_choice}" + (f"   {voce.label.split('(')[0].strip()}" if voce else ""),
+                 f"  target: {target}", "  authorized: yes", ""]
+
+        def factory(log, on_event, cancel):
+            return Agent(brain, tools, store, log=log, on_event=on_event, cancel=cancel)
+
+        report = run_with_hud(factory, target, objective, brain, store,
+                              menu_key=m.last_choice, intro=intro, sound=m.sound)
+        m.say(report)
+    else:
+        agent = Agent(brain, tools, store, log=m.say)
+        m.say(agent.run(objective=objective, target=target))
+    _fine_run(m, store)
+
+
 def _fine_run(m: Menu, store) -> None:
     m.say(f"\n  evidence saved in {DB_PATH} (run {store.run_id})")
     m.say("  view it with option [7], or get the report with [6].")
 
 
 def _azione_regole(m: Menu) -> None:
-    from .agent import Agent
     from .brain.rule_brain import RuleBrain
     from .tools.catalog import default_tools
 
@@ -186,13 +218,10 @@ def _azione_regole(m: Menu) -> None:
         return
     objective = "Basic reconnaissance of the target"
     store = _store(objective, target)
-    agent = Agent(RuleBrain(), default_tools(), store, log=m.say)
-    m.say(agent.run(objective=objective, target=target))
-    _fine_run(m, store)
+    _run_agent(m, RuleBrain(), default_tools(), objective, target, store)
 
 
 def _azione_llm(m: Menu) -> None:
-    from .agent import Agent
     from .brain.llm_brain import LLMBrain
     from .llm import LLMError
     from .tools.catalog import default_tools
@@ -211,14 +240,11 @@ def _azione_llm(m: Menu) -> None:
     objective = ("Reconnaissance of the target: technologies, exposed services "
                  "and things worth a closer look")
     store = _store(objective, target)
-    agent = Agent(brain, _installed(default_tools()), store, log=m.say)
     try:
-        m.say(agent.run(objective=objective, target=target))
+        _run_agent(m, brain, _installed(default_tools()), objective, target, store)
     except LLMError as e:
         m.say(m.paint(RED, f"  the LLM is not answering: {e}"))
         m.say("  try option [7] first.")
-        return
-    _fine_run(m, store)
 
 
 def _azione_elenco(m: Menu) -> None:
@@ -303,8 +329,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     if "--help" in args or "-h" in args or not interactive_allowed():
         print(COMANDI)
         return 0
+    from .hud import hud_supported
     menu = Menu(color=_use_color(sys.stdout),
-                unicode=_can_encode("┌─│└┘┐", sys.stdout))
+                unicode=_can_encode("┌─│└┘┐", sys.stdout),
+                hud=hud_supported() and "--no-hud" not in args,
+                sound="--mute" not in args)
     try:
         menu.loop()
     except (_Esci, KeyboardInterrupt):
