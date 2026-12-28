@@ -15,6 +15,7 @@ import urllib.request
 from typing import Any
 
 from .base import Tool, ToolResult
+from .target import SCHEMES, parse_target
 
 USER_AGENT = "DORY-scanner/0.1 (+authorized-testing-only)"
 
@@ -44,12 +45,14 @@ class HttpPathsTool(Tool):
                    "reports which ones answer. Read-only, no brute-force.")
 
     def param_help(self) -> dict[str, str]:
-        return {"timeout": "max seconds per request (number, default 6)"}
+        return {"timeout": "max seconds per request (number, default 6)",
+                "scheme": "http or https, when the target has none (default https)"}
+
+    def param_choices(self) -> dict[str, list[str]]:
+        return {"scheme": list(SCHEMES)}
 
     def describe_command(self, target: str, **params: Any) -> str:
-        base = target.rstrip("/")
-        if not base.startswith(("http://", "https://")):
-            base = "https://" + base
+        base = parse_target(target).url(params.get("scheme"))
         return f"python · GET {base}/{{{len(_COMMON_PATHS)} common paths}}"
 
     def run(self, target: str, timeout: Any = 6.0, **params: Any) -> ToolResult:
@@ -58,9 +61,7 @@ class HttpPathsTool(Tool):
         except (TypeError, ValueError):
             timeout = 6.0
 
-        base = target.rstrip("/")
-        if not base.startswith(("http://", "https://")):
-            base = "https://" + base
+        base = parse_target(target).url(params.get("scheme"))
 
         results: dict[str, int] = {}
         interesting: list[str] = []

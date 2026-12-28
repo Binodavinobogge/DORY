@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
 from dataclasses import dataclass
 from typing import Callable, Optional
 
 from .banner import CYAN, DIM, GREEN, RED, RESET, _can_encode, _use_color, show_banner
+from .tools.target import parse_target
 
 COMANDI = """\
   useful commands:
@@ -45,6 +45,10 @@ def valid_target(text: str) -> bool:
     """True if it looks like a reasonable host / IP / URL."""
     t = text.strip()
     if not t or not _TARGET_RE.match(t):
+        return False
+    try:
+        parse_target(t).port
+    except ValueError:
         return False
     return any(c.isalnum() for c in t)
 
@@ -176,7 +180,7 @@ def _store(objective: str, target: str):
 
 def _installed(tools: dict) -> dict:
     return {n: t for n, t in tools.items()
-            if not getattr(t, "binary", None) or shutil.which(t.binary)}
+            if not t.missing()}
 
 
 def _run_agent(m: Menu, brain, tools: dict, objective: str, target: str,
