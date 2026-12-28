@@ -214,7 +214,7 @@ def _fine_run(m: Menu, store) -> None:
 
 
 def _azione_regole(m: Menu) -> None:
-    from .brain.rule_brain import RuleBrain
+    from .brain.dory_brain import DoryBrain
     from .tools.catalog import default_tools
 
     target = m.ask_target()
@@ -222,7 +222,7 @@ def _azione_regole(m: Menu) -> None:
         return
     objective = "Basic reconnaissance of the target"
     store = _store(objective, target)
-    _run_agent(m, RuleBrain(), default_tools(), objective, target, store)
+    _run_agent(m, DoryBrain(), default_tools(), objective, target, store)
 
 
 def _azione_llm(m: Menu) -> None:

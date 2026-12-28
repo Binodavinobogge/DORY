@@ -8,7 +8,7 @@ from unittest import mock
 
 from dory.agent import Agent
 from dory.brain.facts import Facts
-from dory.brain.rule_brain import RULES, RuleBrain
+from dory.brain.dory_brain import RULES, DoryBrain
 from dory.evidence import Evidence, EvidenceStore
 from dory.tools.base import Tool, ToolResult
 from dory.tools.catalog import default_tools
@@ -61,7 +61,7 @@ def run(tools, target="lab"):
     with tempfile.TemporaryDirectory() as d:
         store = EvidenceStore(d)
         log = []
-        Agent(RuleBrain(), tools, store, log=log.append).run("o", target)
+        Agent(DoryBrain(), tools, store, log=log.append).run("o", target)
     return [e.tool for e in store.items], "\n".join(log)
 
 
@@ -97,7 +97,7 @@ class TestTable(unittest.TestCase):
 
 class TestConditions(unittest.TestCase):
     def test_starts_from_web_recon(self):
-        first = RuleBrain().decide("o", fakes(), [])
+        first = DoryBrain().decide("o", fakes(), [])
         self.assertEqual((first.action, first.tool), ("use_tool", "web_recon"))
 
     def test_no_website_no_web_tools(self):

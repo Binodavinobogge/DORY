@@ -13,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from dory.agent import Agent
-from dory.brain.rule_brain import RuleBrain
+from dory.brain.dory_brain import DoryBrain
 from dory.evidence import Evidence, EvidenceStore
 from dory.hud import app
 from dory.hud.font import big, big_width
@@ -102,7 +102,7 @@ class TestAgentEvents(unittest.TestCase):
         tools = {"web_recon": FakeTool("web_recon", {}),
                  "nmap": FakeTool("nmap", {"stdout": NMAP_OUT})}
         with tempfile.TemporaryDirectory() as d:
-            agent = Agent(RuleBrain(), tools, EvidenceStore(base_dir=d), log=lambda s: None,
+            agent = Agent(DoryBrain(), tools, EvidenceStore(base_dir=d), log=lambda s: None,
                           on_event=lambda n, data: events.append(n))
             agent.run("o", "lab")
         self.assertEqual(events, ["start", "decide", "decision", "execute", "evidence",
@@ -118,13 +118,13 @@ class TestAgentEvents(unittest.TestCase):
             raise RuntimeError("display broke")
         with tempfile.TemporaryDirectory() as d:
             store = EvidenceStore(base_dir=d)
-            Agent(RuleBrain(), tools, store, log=lambda s: None,
+            Agent(DoryBrain(), tools, store, log=lambda s: None,
                   on_event=boom, cancel=cancel).run("o", "lab")
         self.assertEqual(store.items, [])
 
 
 def _state():
-    s = app.HudState("https://lab.dory.local", RuleBrain(), menu_key="2", pace=0)
+    s = app.HudState("https://lab.dory.local", DoryBrain(), menu_key="2", pace=0)
     s.run_id = "20261221-000000"
     s.on_event("start", {"max_steps": 12})
     s.on_event("decide", {"step": 1})
@@ -168,7 +168,7 @@ class TestRender(unittest.TestCase):
             db = os.path.join(d, "t.db")
             store = SqliteEvidenceStore(db_path=db, objective="o", target="lab")
             store.record("nmap", "lab", ToolResult("ok", "s"), {})
-            s = app.HudState("lab", RuleBrain(), store=store)
+            s = app.HudState("lab", DoryBrain(), store=store)
             self.assertEqual(s.counts[:2], (1, 1))
 
 
@@ -181,10 +181,10 @@ class TestRunWithHud(unittest.TestCase):
             store = EvidenceStore(base_dir=d)
 
             def factory(log, on_event, cancel):
-                return Agent(RuleBrain(), tools, store, log=log,
+                return Agent(DoryBrain(), tools, store, log=log,
                              on_event=on_event, cancel=cancel)
             with redirect_stdout(buf), mock.patch.dict(os.environ, {"DORY_HUD_PACE": "0"}):
-                report = app.run_with_hud(factory, "lab", "o", RuleBrain(), store,
+                report = app.run_with_hud(factory, "lab", "o", DoryBrain(), store,
                                           sound=False, wait_enter=False)
         self.assertIn("Evidence collected: 2", report)
         out = buf.getvalue()
@@ -247,7 +247,7 @@ class TestSoundNeverBlocks(unittest.TestCase):
     def test_stuck_driver(self):
         import time
         p, gate = self._stuck_player()
-        s = app.HudState("lab", RuleBrain(), sound=p, pace=0)
+        s = app.HudState("lab", DoryBrain(), sound=p, pace=0)
         t0 = time.monotonic()
         p.start_music()
         for _ in range(100):                # far more than the queue holds
@@ -260,7 +260,7 @@ class TestSoundNeverBlocks(unittest.TestCase):
 
     def test_lock_free_while_playing(self):
         p, gate = self._stuck_player()
-        s = app.HudState("lab", RuleBrain(), sound=p, pace=0)
+        s = app.HudState("lab", DoryBrain(), sound=p, pace=0)
         s.on_event("start", {"max_steps": 3})
         self.assertTrue(s.lock.acquire(timeout=0.5))
         s.lock.release()

@@ -54,8 +54,8 @@ def main(argv=None) -> int:
         objective = ("Reconnaissance of the target: technologies, exposed services "
                      "and things worth a closer look")
     else:
-        from ..brain.rule_brain import RuleBrain
-        brain, tools = RuleBrain(), default_tools()
+        from ..brain.dory_brain import DoryBrain
+        brain, tools = DoryBrain(), default_tools()
         objective = "Basic reconnaissance of the target"
 
     store = SqliteEvidenceStore(db_path=args.db, objective=objective, target=args.target)

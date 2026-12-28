@@ -51,8 +51,8 @@ def spaced(text: str) -> str:
 def brain_label(brain: Any) -> tuple[str, str]:
     """(short label for the header, line under the loop diagram)."""
     name = type(brain).__name__
-    if name == "RuleBrain":
-        return "RuleBrain · offline", "RuleBrain (if/then rules)"
+    if name == "DoryBrain":
+        return "DoryBrain · offline", "DoryBrain (if/then rules)"
     if name == "FakeBrain":
         return "FakeBrain · offline", "FakeBrain (fixed order, no AI)"
     model = getattr(brain, "model", None)

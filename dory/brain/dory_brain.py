@@ -164,7 +164,7 @@ RULES: list[Rule] = [
 ]
 
 
-class RuleBrain(Brain):
+class DoryBrain(Brain):
     # each tool runs once at most, plus the step that says "stop"
     max_steps = len(RULES) + 1
 

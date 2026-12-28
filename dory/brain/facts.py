@@ -1,6 +1,6 @@
 """What the evidence says, as plain facts the rules can ask about.
 
-The rules in `rule_brain.py` should read like sentences ("if port 445 is
+The rules in `dory_brain.py` should read like sentences ("if port 445 is
 open..."). All the digging through raw tool output happens here, once.
 It only reports what the tools really returned: no guessing.
 """

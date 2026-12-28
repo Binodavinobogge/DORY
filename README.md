@@ -101,10 +101,10 @@ a conclusion.
 interface, swapped without touching the rest:
 
 - `fake` — tries every tool in turn (good for testing the loop);
-- `rule` — one `if` for each of the 62 catalog tools, read from the evidence (e.g. "if I find WordPress, run wpscan"), free and model-free;
+- `dory` — DORY's own rules: one `if` for each of the 62 catalog tools, read from the evidence (e.g. "if I find WordPress, run wpscan"), free and model-free;
 - `llm` — a real LLM reasons like a pentester, picks tools **and** params and decides when to stop.
 
-The rules are a table in `dory/brain/rule_brain.py`, one line per tool, and they
+The rules are a table in `dory/brain/dory_brain.py`, one line per tool, and they
 ask about plain facts taken from the evidence (`dory/brain/facts.py`): open
 ports, CMS, HTTPS, firewall... A tool only starts when the evidence gives it a
 reason. Tools that do the same job take turns: if the first one works the others
@@ -240,7 +240,7 @@ CommandTool("whatweb", "whatweb", ["{url}"], "Identifies web technologies.")
 
 `{url}`, `{host}`, `{domain}`, `{hostport}` and `{ip}` are filled in from the
 target, whatever form it was typed in. Then give it its `if` in
-`dory/brain/rule_brain.py`:
+`dory/brain/dory_brain.py`:
 
 ```python
 Rule("whatweb", lambda f: f.web, "The site answers: identifying its technologies."),
