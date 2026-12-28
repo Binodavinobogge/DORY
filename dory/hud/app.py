@@ -19,6 +19,7 @@ import threading
 import time
 from typing import Any, Callable, Optional
 
+from ..offensive.guard import authorize, offensive_enabled
 from .canvas import Canvas
 from .font import big, big_width
 from .sound import SoundPlayer
@@ -38,6 +39,22 @@ GREEN_BG = "#0b2f10"
 RED = "#ff3355"
 AMBER = "#ffb020"
 WHITE = "#f2fffd"
+OK = "#3aff14"      # good outcomes: its own color, so it stays green in red mode
+
+# OFFENSIVE MODE: every color above gets swapped for its red version
+OFFENSIVE_THEME = {
+    BG: "#0f0406", PANEL: "#170609", STRIP: "#2e0a10", BORDER: "#5c1620",
+    ACCENT: "#ff3b4e", TEXT: "#f5dcdf", DIM: "#a8686f", FAINT: "#5a2a30",
+    GREEN: "#ff7a7a", GREEN_BG: "#4a0c14", WHITE: "#fff4f5",
+    RED: "#ffd23f",         # errors go yellow, or they'd drown in the red
+    "#22b80c": "#b3202f",   # pulse of the active box
+    "#2b7a72": "#7a2a33",   # arrows at rest
+    "#9cc7c2": "#d99aa1",   # boxes at rest
+    "#0f3a2c": "#4a1018",   # flash on a new finding
+    "#8fb5b0": "#c99ba0",   # raw tool output
+    "#5a1220": "#6b5512",   # REC dot, off
+}
+ALARM, ALARM_LOW = "#d4142a", "#7d0f1c"   # background of the OFFENSIVE MODE badge
 
 MIN_W, MIN_H = 110, 36
 _BRAILLE = 0x2800
@@ -88,6 +105,9 @@ class HudState:
         self.target = target
         self.host = _host_of(target)
         self.ip = ""
+        # red mode? same two locks as the offensive tools: opt-in + scope
+        self.auth = authorize(target)
+        self.offensive = self.auth.allowed
         self.brain_short, self.brain_long = brain_label(brain)
         self.store = store
         self.db_path = db_path or getattr(store, "db_path", None)
@@ -332,7 +352,7 @@ class Painter:
 def render(state: HudState, width: int, height: int, t: Optional[float] = None) -> Canvas:
     """Draws the whole HUD on a canvas width x height."""
     t = time.monotonic() if t is None else t
-    c = Canvas(width, height, BG)
+    c = Canvas(width, height, BG, theme=OFFENSIVE_THEME if state.offensive else None)
     p = Painter(c, t)
     with state.lock:
         if width < MIN_W or height < MIN_H:
@@ -373,7 +393,11 @@ def _too_small(c: Canvas, w: int, h: int) -> None:
 def _header(c: Canvas, s: HudState, t: float) -> None:
     w = c.w
     x = c.put(2, 0, "D O R Y", ACCENT, bold=True)
-    x = c.put(x + 4, 0, "// LIVE SESSION", DIM, bold=True)
+    if s.offensive:
+        x = c.put(x + 3, 0, " OFFENSIVE MODE ", WHITE, bold=True,
+                  bg=ALARM if int(t * 2) % 2 == 0 else ALARM_LOW)
+    else:
+        x = c.put(x + 4, 0, "// LIVE SESSION", DIM, bold=True)
     x = c.put(x + 4, 0, "TARGET ", DIM, bold=True)
     x = c.put(x, 0, s.host, WHITE, bold=True)
     if s.ip and s.ip != s.host:
@@ -385,13 +409,15 @@ def _header(c: Canvas, s: HudState, t: float) -> None:
     timer = f"{int(el // 60):02d}:{el % 60:04.1f}"
     tx = w - 2 - len(timer)
     if s.done:
-        c.put(tx - 10, 0, "■ DONE", GREEN, bold=True)
+        c.put(tx - 10, 0, "■ DONE", OK, bold=True)
     else:
         dot = RED if int(t * 2) % 2 == 0 else "#5a1220"
         c.put(tx - 9, 0, "●", dot)
         c.put(tx - 7, 0, "REC", RED, bold=True)
     c.put(tx, 0, timer, TEXT, bold=True)
     c.hline(2, 1, w - 4, "─", BORDER)
+    if s.offensive:
+        c.put(5, 1, f" {s.auth.reason} ", ACCENT, bold=True, clip=w - 4)
 
 
 def _tty(p: Painter, s: HudState, x: int, y: int, w: int, h: int,
@@ -419,7 +445,7 @@ def _tty(p: Painter, s: HudState, x: int, y: int, w: int, h: int,
             head, _, rest = text.partition("->")
             word, _, tail = rest.strip().partition(":")
             xx = p.c.put(cx, yy, head + "-> ", DIM)
-            xx = p.c.put(xx, yy, word, GREEN if kind == "ok" else RED, bold=True)
+            xx = p.c.put(xx, yy, word, OK if kind == "ok" else RED, bold=True)
             p.c.put(xx, yy, ":" + tail, TEXT, clip=cx + cw)
             continue
         p.c.put(cx, yy, text, colors.get(kind, TEXT), clip=cx + cw)
@@ -490,7 +516,7 @@ def _module(p: Painter, s: HudState, x: int, y: int, w: int, h: int,
     if s.module_status == "running":
         label, fg = "RUNNING · " + ("." * (1 + int(t * 3) % 3)).ljust(3), ACCENT
     elif s.module_status == "ok":
-        label, fg = "OK · EVIDENCE SAVED", GREEN
+        label, fg = "OK · EVIDENCE SAVED", OK
     else:
         label, fg = "ERROR · EVIDENCE SAVED", RED
     xx = p.c.put(cx, yy, label, fg, bold=True) + 2
@@ -574,7 +600,7 @@ def _footer(c: Canvas, s: HudState, w: int, h: int, lw: int, rw: int, t: float) 
     seg = max(1, bw // n)
     for i in range(n):
         if i < len(s.steps):
-            fg = GREEN if s.steps[i][1] == "ok" else RED
+            fg = OK if s.steps[i][1] == "ok" else RED
             name = s.steps[i][0]
         else:
             fg = ACCENT if int(t * 3) % 2 == 0 else FAINT
@@ -680,6 +706,10 @@ def run_with_hud(agent_factory: Callable[[Callable[[str], None],
     resolve_async(state)
     for line in intro or []:
         state.add_log(line, "prompt")
+    if state.offensive:
+        state.add_log(f"[DORY] OFFENSIVE MODE on: {state.auth.reason}")
+    elif offensive_enabled():   # they asked for it: say why the HUD isn't red
+        state.add_log(f"[DORY] offensive mode stays off: {state.auth.reason}")
     cancel = threading.Event()
     agent = agent_factory(state.add_log, state.on_event, cancel)
     result: dict[str, Any] = {}

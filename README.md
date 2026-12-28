@@ -52,6 +52,11 @@ Mute it with `--mute` or `DORY_SOUND=0`, keep the effects without the beat with
 needs to be at least 110×36 (a maximized window is fine). One run straight into
 the HUD: `python -m dory.hud <target>`.
 
+When a run is cleared for the offensive modules (`DORY_OFFENSIVE=1` **and** the
+target in your scope file) the whole HUD turns **red**, with a blinking
+`OFFENSIVE MODE` badge and the scope entry that allowed it. It's a warning light,
+not a switch: the agent still picks from the recon catalog only.
+
 The plain version, without the HUD:
 
 <p align="center">
