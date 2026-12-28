@@ -52,9 +52,22 @@ Mute it with `--mute` or `DORY_SOUND=0`, keep the effects without the beat with
 needs to be at least 110×36 (a maximized window is fine). One run straight into
 the HUD: `python -m dory.hud <target>`.
 
-The HUD turns **red**, with a blinking `OFFENSIVE MODE` badge, only during a
-confirmed offensive run (see below). Recon always stays green: DORY never moves
-from recon to attack on its own.
+### The HUD in red: offensive mode
+
+<p align="center">
+  <img src="docs/demo/dory-hud-red.png" alt="The DORY HUD in red, with the OFFENSIVE MODE badge and the authorization shown under the header" width="900">
+</p>
+
+When you confirm an offensive run, the whole HUD turns **red**: a blinking
+`OFFENSIVE MODE` badge appears at the top, and the line under it says why the
+target is authorized. Recon started from the menu always keeps the normal colors,
+and DORY never moves from recon to attack without your yes
+([how it works](#recon-then-offensive-only-when-you-say-so)).
+
+The screenshot is from an earlier version, on my own machine (`127.0.0.1`): it
+shows the red theme during a recon run authorized by a scope file. Today the menu
+keeps recon in the normal colors; only `python -m dory.hud <target>` still goes
+red that way, with `DORY_OFFENSIVE=1` and the target in the scope file.
 
 The plain version, without the HUD:
 
@@ -268,7 +281,7 @@ the docs:
 
   Without both, they refuse to start. How to turn them on: next section.
 
-## Recon, then offensive — only when you say so
+## Recon, then offensive, only when you say so
 
 This is the normal way to reach the offensive modules, and it keeps a person in
 the loop.
@@ -284,12 +297,15 @@ the loop.
 4. **Only then** DORY starts the offensive container by itself and runs the
    attack tools inside it, and the HUD turns **red** (`OFFENSIVE MODE`).
 
-You don't have to open Docker or build anything first: on your yes, DORY checks
-that Docker is running, builds the image the first time (a few minutes, once),
+Docker Desktop has to be installed and running; the rest is automatic. On your
+yes, DORY checks that Docker is running, builds the image the first time (a few minutes, once),
 and runs the attack inside the container. If Docker isn't installed or isn't
 running — and there's no local sandbox either — DORY stops with a clear message
 and attacks nothing. **DORY never attacks outside an isolated environment, and
 never without your explicit confirmation.**
+
+`nuclei-dast` isn't included in the offensive image yet, so in the container it
+reports an error and DORY moves on.
 
 ## Offensive mode, the checks in full
 
