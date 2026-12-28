@@ -90,7 +90,8 @@ class HudState:
 
     def __init__(self, target: str, brain: Any, store: Any = None,
                  menu_key: str = "", sound: Optional[SoundPlayer] = None,
-                 db_path: Optional[str] = None, pace: Optional[float] = None) -> None:
+                 db_path: Optional[str] = None, pace: Optional[float] = None,
+                 offensive: Optional[bool] = None) -> None:
         self.lock = threading.RLock()
         self._pending_beeps: list[str] = []
         # the rule brain decides in microseconds and some tools finish in a few
@@ -105,9 +106,12 @@ class HudState:
         self.target = target
         self.host = _host_of(target)
         self.ip = ""
-        # red mode? same two locks as the offensive tools: opt-in + scope
+        # red mode. The reason always reflects the live authorization. The flag
+        # itself is: forced by the caller when it knows this is the offensive run
+        # (recon stays green even with the locks open), otherwise auto from the
+        # same two checks the offensive tools use (opt-in + authorized target).
         self.auth = authorize(target)
-        self.offensive = self.auth.allowed
+        self.offensive = self.auth.allowed if offensive is None else bool(offensive)
         self.brain_short, self.brain_long = brain_label(brain)
         self.store = store
         self.db_path = db_path or getattr(store, "db_path", None)
@@ -696,13 +700,17 @@ def run_with_hud(agent_factory: Callable[[Callable[[str], None],
                  target: str, objective: str, brain: Any, store: Any,
                  menu_key: str = "", intro: Optional[list[str]] = None,
                  sound: bool = True, music: bool = True,
-                 wait_enter: bool = True, input_fn: Callable[[str], str] = input) -> str:
+                 wait_enter: bool = True, input_fn: Callable[[str], str] = input,
+                 offensive: Optional[bool] = None) -> str:
     """Runs an agent inside the HUD and returns the agent's report.
 
     agent_factory(log, on_event, cancel) must return a ready Agent.
+    `offensive` forces red mode on (the confirmed offensive run) or off (recon);
+    left as None, the HUD decides from the authorization.
     """
     player = SoundPlayer(enabled=sound, music=music)
-    state = HudState(target, brain, store=store, menu_key=menu_key, sound=player)
+    state = HudState(target, brain, store=store, menu_key=menu_key, sound=player,
+                     offensive=offensive)
     resolve_async(state)
     for line in intro or []:
         state.add_log(line, "prompt")

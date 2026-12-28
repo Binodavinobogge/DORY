@@ -21,7 +21,7 @@
 FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates git \
+        ca-certificates git curl unzip \
         bubblewrap \
         nmap \
         hydra \
@@ -30,6 +30,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # commix and others from pip (best-effort: if missing, the tool says "not installed")
 RUN pip install --no-cache-dir commix || true
+
+# nuclei (used by the nuclei-dast module): grab the latest prebuilt binary.
+# best-effort - if the download fails, DORY just skips nuclei-dast at run time.
+RUN set +e; \
+    url="$(curl -fsSL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest \
+          | grep -o 'https://[^\"]*nuclei_[^\"]*linux_amd64\.zip' | head -1)"; \
+    if [ -n "$url" ]; then \
+        curl -fsSL "$url" -o /tmp/nuclei.zip \
+        && unzip -o /tmp/nuclei.zip nuclei -d /usr/local/bin \
+        && chmod +x /usr/local/bin/nuclei; \
+    fi; \
+    rm -f /tmp/nuclei.zip; \
+    /usr/local/bin/nuclei -version 2>/dev/null \
+        || echo "[build] nuclei not installed (best-effort; DORY will skip nuclei-dast)"; \
+    exit 0
 
 WORKDIR /dory
 COPY requirements.txt .

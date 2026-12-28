@@ -52,10 +52,22 @@ Mute it with `--mute` or `DORY_SOUND=0`, keep the effects without the beat with
 needs to be at least 110×36 (a maximized window is fine). One run straight into
 the HUD: `python -m dory.hud <target>`.
 
-When a run is cleared for the offensive modules (`DORY_OFFENSIVE=1` **and** the
-target in your scope file) the whole HUD turns **red**, with a blinking
-`OFFENSIVE MODE` badge and the scope entry that allowed it. It's a warning light,
-not a switch: the agent still picks from the recon catalog only.
+### The HUD in red: offensive mode
+
+<p align="center">
+  <img src="docs/demo/dory-hud-red.png" alt="The DORY HUD in red, with the OFFENSIVE MODE badge and the authorization shown under the header" width="900">
+</p>
+
+When you confirm an offensive run, the whole HUD turns **red**: a blinking
+`OFFENSIVE MODE` badge appears at the top, and the line under it says why the
+target is authorized. Recon started from the menu always keeps the normal colors,
+and DORY never moves from recon to attack without your yes
+([how it works](#recon-then-offensive-only-when-you-say-so)).
+
+The screenshot is from an earlier version, on my own machine (`127.0.0.1`): it
+shows the red theme during a recon run authorized by a scope file. Today the menu
+keeps recon in the normal colors; only `python -m dory.hud <target>` still goes
+red that way, with `DORY_OFFENSIVE=1` and the target in the scope file.
 
 The plain version, without the HUD:
 
@@ -263,12 +275,40 @@ the docs:
 - **The offensive modules are opt-in with two locks.** Brute-force and injection
   (`dory/offensive/`) only start if:
   1. you explicitly opt in with `DORY_OFFENSIVE=1`, **and**
-  2. the target is written in a **scope** file (`dory-scope.txt`): host, domain
-     or network you're authorized for.
+  2. the target is authorized: either a **manual confirmation** after the scan
+     (the recommended way, see below) or a line in a **scope** file
+     (`dory-scope.txt`): host, domain or network you're authorized for.
 
   Without both, they refuse to start. How to turn them on: next section.
 
-## Offensive mode, step by step
+## Recon, then offensive, only when you say so
+
+This is the normal way to reach the offensive modules, and it keeps a person in
+the loop.
+
+1. **Run a recon agent** (menu option `1` or `2`) as usual. It only ever uses the
+   recon catalog.
+2. **DORY shows you what it found** — open ports and services, pages, TLS — and,
+   if offensive mode is turned on (`DORY_OFFENSIVE=1`), which attack tools would
+   fit.
+3. **It asks you to confirm.** Nothing happens until you say yes. Your
+   confirmation authorizes *exactly that target* for *that run* — it takes the
+   place of the scope file, so you don't have to write one.
+4. **Only then** DORY starts the offensive container by itself and runs the
+   attack tools inside it, and the HUD turns **red** (`OFFENSIVE MODE`).
+
+Docker Desktop has to be installed and running; the rest is automatic. On your
+yes, DORY checks that Docker is running, builds the image the first time (a few minutes, once),
+and runs the attack inside the container. If Docker isn't installed or isn't
+running — and there's no local sandbox either — DORY stops with a clear message
+and attacks nothing. **DORY never attacks outside an isolated environment, and
+never without your explicit confirmation.**
+
+The offensive image ships `sqlmap`, `hydra` and `commix`, and tries to pull in
+`nuclei` (for `nuclei-dast`) at build time. If any tool isn't there, DORY just
+skips it and moves on.
+
+## Offensive mode, the checks in full
 
 **What it's for.** Recon *looks* at a target: open ports, pages, certificates.
 The offensive modules *test* it, to check whether a weakness is really there:
@@ -281,14 +321,21 @@ to test**.
 | Check | How you pass it | If it's missing |
 |---|---|---|
 | 1. You turned it on | `DORY_OFFENSIVE=1` | blocked |
-| 2. The target is authorized | it's listed in `dory-scope.txt` | blocked |
-| 3. There's a sandbox | Linux, macOS, or the Docker image | blocked |
+| 2. The target is authorized | you confirmed it after the scan, or it's in `dory-scope.txt` | blocked |
+| 3. There's a sandbox | the Docker container (started for you), or a local Linux/macOS sandbox | blocked |
 
 The **sandbox** is a fence around the program: if it misbehaves, the damage stays
-inside. DORY uses the best one that works: bubblewrap, then firejail, then plain
+inside. With the recon → confirm flow above, the fence is the Docker container,
+which DORY starts for you. If you run the offensive example by hand instead, DORY
+uses the best local one that works: bubblewrap, then firejail, then plain
 CPU/memory limits (the weakest: they don't isolate files or network). Plain
-Windows has none of them, so there the modules refuse to start: use Docker, where
-the container itself is the fence.
+Windows has none of these local ones, so there you need Docker — which the
+confirm flow uses automatically.
+
+### Running the offensive example by hand
+
+If you'd rather not go through the menu, you can still run it manually with a
+scope file.
 
 **1. Write your scope file**, one authorized host, domain or network per line:
 
