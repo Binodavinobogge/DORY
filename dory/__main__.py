@@ -71,15 +71,13 @@ class Menu:
         self.sound = sound
         self.last_choice = ""
         self.voci = [
-            Voce("1", "agent, fake brain     (offline, free)", _azione_fake),
-            Voce("2", "agent, rule-based     (free, more tools)", _azione_regole),
-            Voce("3", "agent, real LLM       (pick your model)", _azione_llm),
-            Voce("4", "run a single tool", _azione_strumento),
-            Voce("5", "list tools            (which are installed)", _azione_elenco),
-            Voce("6", "supported LLM providers", _azione_providers),
-            Voce("7", "test the LLM connection", _azione_check_llm),
-            Voce("8", "last run report       (from the database)", _azione_report),
-            Voce("9", "web dashboard         (local only)", _azione_web),
+            Voce("1", "agent, rule-based     (free, more tools)", _azione_regole),
+            Voce("2", "agent, real LLM       (pick your model)", _azione_llm),
+            Voce("3", "list tools            (which are installed)", _azione_elenco),
+            Voce("4", "supported LLM providers", _azione_providers),
+            Voce("5", "test the LLM connection", _azione_check_llm),
+            Voce("6", "last run report       (from the database)", _azione_report),
+            Voce("7", "web dashboard         (local only)", _azione_web),
             Voce("0", "exit", _azione_esci),
         ]
 
@@ -140,7 +138,7 @@ class Menu:
             choice = "0"
         voce = next((v for v in self.voci if v.key == choice), None)
         if voce is None:
-            self.say(self.paint(RED, f"  '{choice}' is not a valid choice: type a number from 0 to 9."))
+            self.say(self.paint(RED, f"  '{choice}' is not a valid choice: type a number from 0 to 7."))
             return
         self.last_choice = choice
         try:
@@ -208,19 +206,7 @@ def _run_agent(m: Menu, brain, tools: dict, objective: str, target: str,
 
 def _fine_run(m: Menu, store) -> None:
     m.say(f"\n  evidence saved in {DB_PATH} (run {store.run_id})")
-    m.say("  view it with option [9], or get the report with [8].")
-
-
-def _azione_fake(m: Menu) -> None:
-    from .brain.fake_brain import FakeBrain
-    from .tools.web_recon import WebReconTool
-
-    target = m.ask_target("e.g. https://example.com")
-    if not target:
-        return
-    objective = "Find out which technologies the site uses"
-    store = _store(objective, target)
-    _run_agent(m, FakeBrain(), {"web_recon": WebReconTool()}, objective, target, store)
+    m.say("  view it with option [7], or get the report with [6].")
 
 
 def _azione_regole(m: Menu) -> None:
@@ -259,44 +245,6 @@ def _azione_llm(m: Menu) -> None:
     except LLMError as e:
         m.say(m.paint(RED, f"  the LLM is not answering: {e}"))
         m.say("  try option [7] first.")
-
-
-def _azione_strumento(m: Menu) -> None:
-    from .tools.catalog import default_tools
-
-    tools = default_tools()
-    nomi = sorted(tools)
-    m.say("  tools: " + ", ".join(nomi))
-    name = m.ask("  which tool? ")
-    if not name:
-        return
-    if name not in tools:
-        m.say(m.paint(RED, f"  '{name}' is not in the catalog."))
-        return
-    tool = tools[name]
-    if getattr(tool, "binary", None) and not shutil.which(tool.binary):
-        m.say(m.paint(RED, f"  '{tool.binary}' is not installed on this machine."))
-        return
-    params = {}
-    for p, desc in (tool.param_help() or {}).items():
-        v = m.ask(f"  {p} ({desc}) [enter = default]: ")
-        if v:
-            params[p] = v
-    target = m.ask_target()
-    if not target:
-        return
-    store = _store(f"single tool: {name}", target)
-    m.say(f"  running {name} on {target} ...")
-    result = tool.run(target, **params)
-    store.record(name, target, result, params)
-    m.say(f"  result: {result.status}")
-    m.say(f"  {result.summary}")
-    out = (result.data or {}).get("stdout")
-    if out:
-        m.say(out.strip()[:3000])
-    if result.error:
-        m.say(m.paint(RED, f"  error: {result.error}"))
-    _fine_run(m, store)
 
 
 def _azione_elenco(m: Menu) -> None:
@@ -340,7 +288,7 @@ def _azione_report(m: Menu) -> None:
     from .report import generate_from_db
 
     if not os.path.exists(DB_PATH):
-        m.say(f"  no {DB_PATH} database here: do a run first (options 1-4).")
+        m.say(f"  no {DB_PATH} database here: do a run first (options 1-2).")
         return
     runs = list_runs(DB_PATH)
     if not runs:
