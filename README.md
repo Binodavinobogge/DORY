@@ -304,8 +304,9 @@ running — and there's no local sandbox either — DORY stops with a clear mess
 and attacks nothing. **DORY never attacks outside an isolated environment, and
 never without your explicit confirmation.**
 
-`nuclei-dast` isn't included in the offensive image yet, so in the container it
-reports an error and DORY moves on.
+The offensive image ships `sqlmap`, `hydra` and `commix`, and tries to pull in
+`nuclei` (for `nuclei-dast`) at build time. If any tool isn't there, DORY just
+skips it and moves on.
 
 ## Offensive mode, the checks in full
 
