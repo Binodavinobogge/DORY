@@ -30,7 +30,12 @@ def sgr(style: Style) -> str:
 
 
 class Canvas:
-    def __init__(self, width: int, height: int, bg: str):
+    def __init__(self, width: int, height: int, bg: str,
+                 theme: Optional[dict[str, str]] = None):
+        # theme: normal color -> color to use instead. The drawing code never
+        # changes, only the paint does (see OFFENSIVE_THEME in app.py)
+        self.theme = theme or {}
+        bg = self.theme.get(bg, bg)
         self.w, self.h, self.bg = width, height, bg
         blank = (" ", (None, bg, False))
         self.cells = [[blank] * width for _ in range(height)]
@@ -42,6 +47,7 @@ class Canvas:
         """Writes text at (x, y). clip = right edge (exclusive). Returns new x."""
         if y < 0 or y >= self.h:
             return x + len(text)
+        fg, bg = self.theme.get(fg, fg), self.theme.get(bg, bg)
         right = min(self.w, clip if clip is not None else self.w)
         row = self.cells[y]
         for ch in text:
@@ -52,6 +58,7 @@ class Canvas:
         return x
 
     def fill(self, x: int, y: int, w: int, h: int, bg: str) -> None:
+        bg = self.theme.get(bg, bg)
         for yy in range(max(0, y), min(self.h, y + h)):
             for xx in range(max(0, x), min(self.w, x + w)):
                 self.cells[yy][xx] = (" ", (None, bg, False))

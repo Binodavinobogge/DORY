@@ -172,6 +172,41 @@ class TestRender(unittest.TestCase):
             self.assertEqual(s.counts[:2], (1, 1))
 
 
+class TestOffensiveMode(unittest.TestCase):
+    """The HUD goes red only when BOTH locks are open: opt-in and scope."""
+
+    def _render(self, optin, scope, target="https://lab.dory.local"):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "scope.txt")
+            with open(path, "w") as f:
+                f.write(scope)
+            env = {"DORY_OFFENSIVE": optin, "DORY_SCOPE_FILE": path}
+            with mock.patch.dict(os.environ, env):
+                s = app.HudState(target, DoryBrain(), pace=0)
+        return s, app.render(s, 110, 36, t=0.0)
+
+    def test_red_with_both_locks(self):
+        s, c = self._render("1", "dory.local\n")
+        self.assertTrue(s.offensive)
+        self.assertIn(" OFFENSIVE MODE ", c.plain())
+        self.assertIn("authorized by scope ('dory.local')", c.plain())
+        self.assertEqual(c.bg, app.OFFENSIVE_THEME[app.BG])
+        used = {col for row in c.cells for _, (fg, bg, _b) in row for col in (fg, bg)}
+        self.assertFalse(used & {app.BG, app.PANEL, app.BORDER, app.ACCENT, app.GREEN})
+
+    def test_normal_if_a_lock_is_closed(self):
+        for optin, scope in (("", "dory.local\n"), ("1", ""), ("1", "other.example\n")):
+            s, c = self._render(optin, scope)
+            self.assertFalse(s.offensive, (optin, scope))
+            self.assertNotIn("OFFENSIVE", c.plain())
+            self.assertIn("LIVE SESSION", c.plain())
+            self.assertEqual(c.bg, app.BG)
+
+    def test_outcomes_stay_readable(self):
+        self.assertNotIn(app.OK, app.OFFENSIVE_THEME)
+        self.assertNotEqual(app.OFFENSIVE_THEME[app.RED], app.OFFENSIVE_THEME[app.ACCENT])
+
+
 class TestRunWithHud(unittest.TestCase):
     def test_full_run_offscreen(self):
         tools = {"web_recon": FakeTool("web_recon", {}),
