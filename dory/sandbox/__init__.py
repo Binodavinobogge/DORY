@@ -13,6 +13,9 @@ Isolation levels (strongest to weakest):
      environment and a separate session. Better than nothing, but it does NOT
      isolate the network.
 
+If none of them exists (plain Windows) the backend is "none", and the offensive
+tools refuse to start.
+
 OFFENSIVE tools (brute-force, injection) must ALWAYS go through here.
 """
 from .runner import (

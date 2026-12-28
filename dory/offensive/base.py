@@ -3,7 +3,8 @@
 Differences from the normal CommandTool:
   - before running it asks the `guard` for a green light (opt-in + scope); if it
     isn't authorized, it runs NOTHING and returns status "blocked" with the reason;
-  - it ALWAYS runs inside the sandbox (`dory.sandbox`), with CPU/memory limits;
+  - it ALWAYS runs inside the sandbox (`dory.sandbox`): no sandbox on this
+    machine (e.g. plain Windows) means no run, status "blocked";
   - no aggressive default profile: the caller must pick an explicit profile from
     the allowed ones (no free-form command).
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..sandbox import SandboxConfig, run_sandboxed
+from ..sandbox import SandboxConfig, available_backend, run_sandboxed
 import shutil
 
 from ..tools.base import Tool, ToolResult
@@ -46,13 +47,21 @@ class OffensiveTool(Tool):
                               summary=f"{self.name}: blocked - {auth.reason}",
                               error=auth.reason)
 
-        # 2) is the binary present?
+        # 2) no sandbox, no run
+        if available_backend() == "none":
+            reason = ("no sandbox on this machine: use the Docker image "
+                      "(Dockerfile.offensive) or Linux")
+            return ToolResult(status="blocked",
+                              summary=f"{self.name}: blocked - {reason}",
+                              error=reason)
+
+        # 3) is the binary present?
         if not shutil.which(self.binary):
             return ToolResult(status="error",
                               summary=f"'{self.binary}' is not installed or not on PATH",
                               error=f"binary not found: {self.binary}")
 
-        # 3) explicit profile (no aggressive default)
+        # 4) explicit profile (no aggressive default)
         profile = params.get("profile", self.default_profile)
         if profile not in self.profiles:
             return ToolResult(status="error",
@@ -61,7 +70,7 @@ class OffensiveTool(Tool):
         argv = [self.binary] + [a.replace(self.placeholder, target)
                                 for a in self.profiles[profile]]
 
-        # 4) ALWAYS run in the sandbox
+        # 5) ALWAYS run in the sandbox
         cfg = SandboxConfig(allow_network=True, cpu_seconds=self.cpu_seconds,
                             memory_mb=self.memory_mb)
         res = run_sandboxed(argv, cfg=cfg, timeout=self.timeout)
