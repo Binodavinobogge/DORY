@@ -66,6 +66,143 @@ def _build(cls: Type[OffensiveTool]) -> list[OffensiveTool]:
                 "dast": ["-u", "{target}", "-dast", "-silent", "-rate-limit", "50"],
             },
             default_profile="dast", timeout=600.0),
+
+        # --- active scan with CVE / known-exploited templates ---
+        cls(
+            "nuclei-cve", "nuclei",
+            "Active scan with CVE / known-exploited templates (nuclei). More "
+            "aggressive than nuclei-dast: authorized scope only.",
+            profiles={
+                "cve": ["-u", "{target}", "-tags", "cve,known-exploited",
+                        "-silent", "-rate-limit", "50"],
+            },
+            default_profile="cve", timeout=900.0),
+
+        # --- XSS (cross-site scripting) testing ---
+        cls(
+            "dalfox", "dalfox",
+            "XSS testing on a URL (dalfox). Authorized scope only.",
+            profiles={
+                "detect": ["url", "{target}", "--silence", "--no-color",
+                           "--skip-bav", "--worker", "10"],
+            },
+            default_profile="detect", timeout=600.0),
+
+        # --- server-side template injection (SSTI) testing ---
+        cls(
+            "sstimap", "sstimap",
+            "Server-side template injection testing (SSTImap). Authorized scope only.",
+            profiles={
+                "detect": ["-u", "{target}"],
+            },
+            default_profile="detect", timeout=600.0),
+
+        # --- SQL injection (fast, modern sqlmap alternative) ---
+        cls(
+            "ghauri", "ghauri",
+            "Fast SQL injection testing on a URL (ghauri). Authorized scope only.",
+            profiles={
+                "detect": ["-u", "{target}", "--batch", "--level", "1"],
+            },
+            default_profile="detect", timeout=600.0),
+
+        # --- CRLF injection testing ---
+        cls(
+            "crlfuzz", "crlfuzz",
+            "CRLF injection testing on a URL (crlfuzz). Authorized scope only.",
+            profiles={
+                "detect": ["-u", "{target}", "-s"],
+            },
+            default_profile="detect", timeout=600.0),
+
+        # --- active web fuzzing (needs your wordlist in /data) ---
+        cls(
+            "wfuzz", "wfuzz",
+            "Active web fuzzing on a URL (wfuzz). Needs a wordlist in /data "
+            "(wordlist.txt) mounted in the sandbox. Authorized scope only.",
+            profiles={
+                "paths": ["-w", "/data/wordlist.txt", "--hc", "404", "{target}/FUZZ"],
+            },
+            default_profile="paths", timeout=600.0),
+
+        # --- CMS exploitation scan (WordPress / Joomla / Drupal) ---
+        cls(
+            "cmsmap", "cmsmap",
+            "CMS exploitation scan for WordPress/Joomla/Drupal (CMSmap). "
+            "Authorized scope only.",
+            profiles={
+                "scan": ["{target}", "-f", "W,J,D", "--noedb"],
+            },
+            default_profile="scan", timeout=900.0),
+
+        # --- credential brute-force on many services (needs lists in /data) ---
+        cls(
+            "medusa", "medusa",
+            "Credential brute-force on a service (medusa). Needs lists in /data "
+            "(users.txt, passwords.txt). Authorized scope only.",
+            profiles={
+                "ssh": ["-h", "{target}", "-U", "/data/users.txt",
+                        "-P", "/data/passwords.txt", "-M", "ssh", "-t", "4", "-f"],
+                "ftp": ["-h", "{target}", "-U", "/data/users.txt",
+                        "-P", "/data/passwords.txt", "-M", "ftp", "-t", "4", "-f"],
+            },
+            default_profile="ssh", timeout=600.0),
+
+        # --- flexible credential brute-force (needs lists in /data) ---
+        cls(
+            "patator", "patator",
+            "Flexible credential brute-force (patator). Needs lists in /data "
+            "(users.txt, passwords.txt). Authorized scope only.",
+            profiles={
+                "ssh": ["ssh_login", "host={target}", "user=FILE0",
+                        "password=FILE1", "0=/data/users.txt",
+                        "1=/data/passwords.txt",
+                        "-x", "ignore:mesg=Authentication failed."],
+            },
+            default_profile="ssh", timeout=600.0),
+
+        # --- SMB / WinRM credential spray (needs lists in /data) ---
+        cls(
+            "nxc", "nxc",
+            "SMB/WinRM credential spray and checks (NetExec, the crackmapexec "
+            "successor). Needs lists in /data (users.txt, passwords.txt). "
+            "Authorized scope only.",
+            profiles={
+                "smb": ["smb", "{target}", "-u", "/data/users.txt",
+                        "-p", "/data/passwords.txt"],
+                "winrm": ["winrm", "{target}", "-u", "/data/users.txt",
+                          "-p", "/data/passwords.txt"],
+            },
+            default_profile="smb", timeout=600.0),
+
+        # --- JWT token attacks (APIs) ---
+        cls(
+            "jwt_tool", "jwt_tool",
+            "JWT token attacks for APIs (jwt_tool). Needs a token/cookie supplied "
+            "via its options. Authorized scope only.",
+            profiles={
+                "scan": ["-t", "{target}", "-M", "at"],
+            },
+            default_profile="scan", timeout=300.0),
+
+        # --- subdomain takeover check ---
+        cls(
+            "subzy", "subzy",
+            "Subdomain takeover check on a host (subzy). Authorized scope only.",
+            profiles={
+                "run": ["run", "--target", "{target}"],
+            },
+            default_profile="run", timeout=300.0),
+
+        # --- recover source from an exposed .git directory ---
+        cls(
+            "git-dumper", "git-dumper",
+            "Downloads an exposed .git directory to recover source (git-dumper). "
+            "Authorized scope only.",
+            profiles={
+                "dump": ["{target}/.git", "/tmp/dory-gitdump"],
+            },
+            default_profile="dump", timeout=600.0),
     ]
 
 

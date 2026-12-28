@@ -76,11 +76,19 @@ class TestSessionScope(CleanEnv):
         self.assertFalse(guard.authorize("lab.dory.local").allowed)
 
 
+# what the brain should try against the recon() fixture (web + PHP dynamic,
+# ports 22/80/443): every web-injection module, plus the credential ones that
+# match an open login port. the rest need a CMS / SMB / API / .git / cloud.
+FIXTURE_PLAN = {"nuclei-dast", "nuclei-cve", "sqlmap", "ghauri", "commix",
+                "sstimap", "crlfuzz", "dalfox", "wfuzz", "hydra",
+                "medusa", "patator"}
+
+
 class TestPlanAndBrain(CleanEnv):
     def test_plan_from_findings(self):
         tools = docker_offensive_tools(force=True)
         names = {name for name, _ in plan(Facts(recon()), tools)}
-        self.assertEqual(names, {"nuclei-dast", "sqlmap", "commix", "hydra"})
+        self.assertEqual(names, FIXTURE_PLAN)
 
     def test_plan_empty_when_nothing_found(self):
         self.assertEqual(plan(Facts([]), docker_offensive_tools(force=True)), [])
@@ -96,8 +104,53 @@ class TestPlanAndBrain(CleanEnv):
             seen.append(d.tool)
             evidence.append(Evidence(d.tool, "lab", "ok", ""))
         self.assertEqual(seen[0], "nuclei-dast")
-        self.assertEqual(set(seen), {"nuclei-dast", "sqlmap", "commix", "hydra"})
+        self.assertEqual(set(seen), FIXTURE_PLAN)
         self.assertEqual(brain.decide("o", tools, evidence).action, "stop")
+
+    def test_every_tool_has_a_rule_and_back(self):
+        # a module with no rule would never fire; a rule with no module is dead.
+        from dory.offensive.brain import OFFENSIVE_RULES
+        tools = set(docker_offensive_tools(force=True))
+        ruled = {r.tool for r in OFFENSIVE_RULES}
+        self.assertEqual(tools, ruled)
+        self.assertEqual(len(tools), 17)   # 4 original + 13 added
+
+    def test_targeted_rules_fire_on_the_right_findings(self):
+        tools = docker_offensive_tools(force=True)
+
+        def fired(evidence):
+            return {name for name, _ in plan(Facts(evidence), tools)}
+
+        # a CMS was recognised -> cmsmap
+        cms = [Evidence("web_recon", "https://lab", "ok", "",
+                        data={"status_code": 200, "final_url": "https://lab",
+                              "technologies": ["WordPress"], "headers": {}})]
+        self.assertIn("cmsmap", fired(cms))
+
+        # SMB open -> nxc
+        smb = [Evidence("nmap", "lab", "ok", "",
+                        data={"stdout": "445/tcp open  microsoft-ds\n"})]
+        self.assertIn("nxc", fired(smb))
+
+        # a JSON API -> jwt_tool
+        api = [Evidence("web_recon", "https://lab", "ok", "",
+                        data={"status_code": 200, "final_url": "https://lab",
+                              "headers": {"content-type": "application/json"}})]
+        self.assertIn("jwt_tool", fired(api))
+
+        # an exposed .git -> git-dumper
+        git = [Evidence("web_recon", "https://lab", "ok", "",
+                        data={"status_code": 200, "final_url": "https://lab",
+                              "headers": {}}),
+               Evidence("http_paths", "https://lab", "ok", "",
+                        data={"found_200": ["/.git/config"]})]
+        self.assertIn("git-dumper", fired(git))
+
+        # a cloud CNAME on a live site -> subzy
+        cloud = [Evidence("web_recon", "https://lab", "ok", "",
+                          data={"status_code": 200, "final_url": "https://lab",
+                                "headers": {"server": "AmazonS3"}})]
+        self.assertIn("subzy", fired(cloud))
 
     def test_summary_lines(self):
         lines = "\n".join(recon_summary(recon()))

@@ -304,15 +304,20 @@ running — and there's no local sandbox either — DORY stops with a clear mess
 and attacks nothing. **DORY never attacks outside an isolated environment, and
 never without your explicit confirmation.**
 
-The offensive image ships `sqlmap`, `hydra` and `commix`, and tries to pull in
-`nuclei` (for `nuclei-dast`) at build time. If any tool isn't there, DORY just
-skips it and moves on.
+The offensive image ships 17 modules covering the main attack classes —
+injection (`sqlmap`, `ghauri`, `commix`, `sstimap`, `dalfox`, `crlfuzz`),
+active web scanning (`nuclei-dast`, `nuclei-cve`, `wfuzz`), CMS exploitation
+(`cmsmap`), credentials (`hydra`, `medusa`, `patator`, `nxc`), APIs
+(`jwt_tool`) and infrastructure (`subzy`, `git-dumper`). The binaries are
+pulled in at build time (apt, pip, or prebuilt releases); if any tool isn't
+there, DORY just skips it and moves on.
 
 ## Offensive mode, the checks in full
 
 **What it's for.** Recon *looks* at a target: open ports, pages, certificates.
 The offensive modules *test* it, to check whether a weakness is really there:
-`sqlmap`, `commix`, `hydra` and `nuclei-dast`. That can cause trouble on the
+SQL/command/template injection, XSS, CRLF, active web scans, CMS and
+credential checks, and more (17 modules in all). That can cause trouble on the
 other side, so use them **only on systems you own or have written permission
 to test**.
 

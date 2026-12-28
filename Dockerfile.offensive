@@ -21,15 +21,23 @@
 FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates git curl unzip \
+        ca-certificates git curl unzip tar \
         bubblewrap \
         nmap \
         hydra \
         sqlmap \
+        medusa \
+        patator \
+        wfuzz \
     && rm -rf /var/lib/apt/lists/*
 
-# commix and others from pip (best-effort: if missing, the tool says "not installed")
-RUN pip install --no-cache-dir commix || true
+# Python-packaged tools from pip (best-effort: if one fails, the matching
+# module just reports "not installed" and DORY moves on).
+#   commix     - command injection
+#   ghauri     - fast SQL injection
+#   netexec    - SMB/WinRM (provides the `nxc` command)
+#   git-dumper - recover source from an exposed .git
+RUN pip install --no-cache-dir commix ghauri netexec git-dumper || true
 
 # nuclei (used by the nuclei-dast module): grab the latest prebuilt binary.
 # best-effort - if the download fails, DORY just skips nuclei-dast at run time.
@@ -44,6 +52,43 @@ RUN set +e; \
     rm -f /tmp/nuclei.zip; \
     /usr/local/bin/nuclei -version 2>/dev/null \
         || echo "[build] nuclei not installed (best-effort; DORY will skip nuclei-dast)"; \
+    exit 0
+
+# Go-based modules (dalfox XSS, crlfuzz CRLF, subzy subdomain takeover):
+# grab the prebuilt linux_amd64 binary from the latest GitHub release.
+# best-effort - a failed download just means DORY skips that module.
+RUN set +e; \
+    for spec in \
+        "hahwul/dalfox:dalfox:dalfox_.*linux_amd64\.tar\.gz" \
+        "dwisiswant0/crlfuzz:crlfuzz:crlfuzz_.*linux_amd64\.tar\.gz" \
+        "PentestPad/subzy:subzy:subzy_.*linux_amd64\.tar\.gz"; do \
+        repo="${spec%%:*}"; rest="${spec#*:}"; bin="${rest%%:*}"; pat="${rest#*:}"; \
+        url="$(curl -fsSL https://api.github.com/repos/$repo/releases/latest \
+              | grep -oE "https://[^\"]*($pat)" | head -1)"; \
+        if [ -z "$url" ]; then echo "[build] $bin: no release asset (skipped)"; continue; fi; \
+        curl -fsSL "$url" -o /tmp/t.tgz \
+            && tar -xzf /tmp/t.tgz -C /usr/local/bin "$bin" 2>/dev/null \
+            && chmod +x "/usr/local/bin/$bin" \
+            || echo "[build] $bin not installed (best-effort; DORY will skip it)"; \
+        rm -f /tmp/t.tgz; \
+    done; exit 0
+
+# Repo-shipped Python modules (SSTImap SSTI, CMSmap CMS, jwt_tool JWT):
+# clone and expose a CLI on PATH. best-effort, same rule as above.
+RUN set +e; \
+    git clone --depth 1 https://github.com/vladko312/SSTImap /opt/sstimap \
+        && pip install --no-cache-dir -r /opt/sstimap/requirements.txt \
+        && printf '#!/bin/sh\nexec python3 /opt/sstimap/sstimap.py "$@"\n' > /usr/local/bin/sstimap \
+        && chmod +x /usr/local/bin/sstimap \
+        || echo "[build] sstimap not installed (best-effort)"; \
+    git clone --depth 1 https://github.com/Dionach/CMSmap /opt/cmsmap \
+        && pip install --no-cache-dir /opt/cmsmap \
+        || echo "[build] cmsmap not installed (best-effort)"; \
+    git clone --depth 1 https://github.com/ticarpi/jwt_tool /opt/jwt_tool \
+        && pip install --no-cache-dir -r /opt/jwt_tool/requirements.txt \
+        && printf '#!/bin/sh\nexec python3 /opt/jwt_tool/jwt_tool.py "$@"\n' > /usr/local/bin/jwt_tool \
+        && chmod +x /usr/local/bin/jwt_tool \
+        || echo "[build] jwt_tool not installed (best-effort)"; \
     exit 0
 
 WORKDIR /dory

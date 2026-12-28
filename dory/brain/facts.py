@@ -80,6 +80,10 @@ class Facts:
         self.snmp = self.open(161) or bool(re.search(r"\[[^\]]+\]\s+\S", "\n".join(
             line for line in self.out("onesixtyone").splitlines()
             if not line.startswith("Scanning"))))
+        # a .git folder left reachable on the web server (recon's http_paths)
+        _paths = self._data("http_paths")
+        self.git_exposed = any(str(p).startswith("/.git")
+                               for p in (_paths.get("found_200") or []))
 
     # ------------------------------------------------------------ helpers
     def _data(self, tool: str) -> dict:

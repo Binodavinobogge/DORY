@@ -38,6 +38,59 @@ OFFENSIVE_RULES: list[OffRule] = [
     OffRule("hydra", lambda f: f.open(22),
             "SSH is open: a cautious credential check (hydra; needs your wordlists).",
             {"profile": "ssh"}),
+
+    # --- more web-injection classes ---
+    OffRule("nuclei-cve", lambda f: f.web,
+            "The site answers: active scan with CVE / known-exploited templates "
+            "(nuclei).",
+            {"profile": "cve"}),
+    OffRule("dalfox", lambda f: f.web and (f.dynamic or f.scripts),
+            "Dynamic pages or client scripts: testing for XSS (dalfox).",
+            {"profile": "detect"}),
+    OffRule("ghauri", lambda f: f.web and (f.dynamic or f.api),
+            "Dynamic pages or an API: a second, faster SQL injection test (ghauri).",
+            {"profile": "detect"}),
+    OffRule("sstimap", lambda f: f.web and f.dynamic,
+            "Dynamic pages: testing for server-side template injection (SSTImap).",
+            {"profile": "detect"}),
+    OffRule("crlfuzz", lambda f: f.web and f.dynamic,
+            "Dynamic pages: testing for CRLF/header injection (crlfuzz).",
+            {"profile": "detect"}),
+    OffRule("wfuzz", lambda f: f.web,
+            "The site answers: active web fuzzing (wfuzz; needs your wordlist).",
+            {"profile": "paths"}),
+    OffRule("git-dumper", lambda f: f.git_exposed,
+            "A .git directory is reachable: recover the source (git-dumper).",
+            {"profile": "dump"}),
+
+    # --- CMS exploitation ---
+    OffRule("cmsmap", lambda f: bool(f.cms),
+            "A CMS was recognised: a vulnerability/login scan (CMSmap).",
+            {"profile": "scan"}),
+
+    # --- credentials on more services ---
+    OffRule("medusa", lambda f: f.open(21, 22, 23, 3389),
+            "A login service is open: a cautious credential check "
+            "(medusa; needs your wordlists).",
+            {"profile": "ssh"}),
+    OffRule("patator", lambda f: f.open(21, 22, 23, 3306, 5432),
+            "A login/DB service is open: a flexible credential check "
+            "(patator; needs your wordlists).",
+            {"profile": "ssh"}),
+    OffRule("nxc", lambda f: f.open(445, 5985),
+            "SMB/WinRM is open: a credential spray and checks "
+            "(NetExec; needs your wordlists).",
+            {"profile": "smb"}),
+
+    # --- APIs ---
+    OffRule("jwt_tool", lambda f: f.api,
+            "An API is exposed: JWT token attacks (jwt_tool; needs a token).",
+            {"profile": "scan"}),
+
+    # --- infrastructure ---
+    OffRule("subzy", lambda f: f.web and (f.cdn or f.cloud),
+            "A CDN/cloud CNAME is in play: checking for subdomain takeover (subzy).",
+            {"profile": "run"}),
 ]
 
 
