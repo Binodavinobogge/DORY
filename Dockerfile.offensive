@@ -18,6 +18,12 @@
 #            -v "$PWD/data:/data:ro" \
 #            dory-offensive examples/run_offensive.py <host-in-your-scope>
 
+# --- Go builder stage: tools with no usable prebuilt release binary (subzy) ---
+# Built here and copied into the final image, so the Go toolchain never ships.
+FROM golang:1.23-bookworm AS gobuild
+ENV CGO_ENABLED=0
+RUN go install github.com/PentestPad/subzy@latest
+
 FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -31,13 +37,34 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         wfuzz \
     && rm -rf /var/lib/apt/lists/*
 
-# Python-packaged tools from pip (best-effort: if one fails, the matching
-# module just reports "not installed" and DORY moves on).
-#   commix     - command injection
-#   ghauri     - fast SQL injection
-#   netexec    - SMB/WinRM (provides the `nxc` command)
-#   git-dumper - recover source from an exposed .git
-RUN pip install --no-cache-dir commix ghauri netexec git-dumper || true
+# Python command-line tools, each installed ON ITS OWN so one failure can't
+# block the others (a single batched `pip install` used to hide all four: ghauri
+# and netexec aren't on PyPI, so the whole line errored and installed nothing).
+#   git-dumper - recover source from an exposed .git  (PyPI)
+#   ghauri     - fast SQL injection                   (from git; not on PyPI)
+#   netexec    - SMB/WinRM, provides the `nxc` command (from git; not on PyPI)
+#   commix     - command injection                    (git clone + CLI wrapper)
+RUN set +e; \
+    pip install --no-cache-dir git-dumper \
+        || echo "[build] git-dumper not installed (best-effort)"; \
+    pip install --no-cache-dir "git+https://github.com/r0oth3x49/ghauri.git" \
+        || echo "[build] ghauri not installed (best-effort)"; \
+    git clone --depth 1 https://github.com/commixproject/commix /opt/commix \
+        && printf '#!/bin/sh\nexec python3 /opt/commix/commix.py "$@"\n' > /usr/local/bin/commix \
+        && chmod +x /usr/local/bin/commix \
+        || echo "[build] commix not installed (best-effort)"; \
+    exit 0
+
+# netexec (provides `nxc`): one of its deps (netifaces) ships no wheel and must
+# compile C, so the full build toolchain (gcc + libc headers, via build-essential)
+# is added just for the build and removed right after to keep the image lean.
+# best-effort, same as the rest.
+RUN set +e; \
+    apt-get update && apt-get install -y --no-install-recommends build-essential; \
+    pip install --no-cache-dir "git+https://github.com/Pennyw0rth/NetExec.git" \
+        || echo "[build] netexec (nxc) not installed (best-effort)"; \
+    apt-get purge -y build-essential && apt-get autoremove -y; \
+    rm -rf /var/lib/apt/lists/*; exit 0
 
 # nuclei (used by the nuclei-dast module): grab the latest prebuilt binary.
 # best-effort - if the download fails, DORY just skips nuclei-dast at run time.
@@ -54,24 +81,36 @@ RUN set +e; \
         || echo "[build] nuclei not installed (best-effort; DORY will skip nuclei-dast)"; \
     exit 0
 
-# Go-based modules (dalfox XSS, crlfuzz CRLF, subzy subdomain takeover):
-# grab the prebuilt linux_amd64 binary from the latest GitHub release.
-# best-effort - a failed download just means DORY skips that module.
+# crlfuzz (CRLF injection): prebuilt linux_amd64 tarball from the latest release
+# (its asset name still matches the classic scheme).
 RUN set +e; \
-    for spec in \
-        "hahwul/dalfox:dalfox:dalfox_.*linux_amd64\.tar\.gz" \
-        "dwisiswant0/crlfuzz:crlfuzz:crlfuzz_.*linux_amd64\.tar\.gz" \
-        "PentestPad/subzy:subzy:subzy_.*linux_amd64\.tar\.gz"; do \
-        repo="${spec%%:*}"; rest="${spec#*:}"; bin="${rest%%:*}"; pat="${rest#*:}"; \
-        url="$(curl -fsSL https://api.github.com/repos/$repo/releases/latest \
-              | grep -oE "https://[^\"]*($pat)" | head -1)"; \
-        if [ -z "$url" ]; then echo "[build] $bin: no release asset (skipped)"; continue; fi; \
-        curl -fsSL "$url" -o /tmp/t.tgz \
-            && tar -xzf /tmp/t.tgz -C /usr/local/bin "$bin" 2>/dev/null \
-            && chmod +x "/usr/local/bin/$bin" \
-            || echo "[build] $bin not installed (best-effort; DORY will skip it)"; \
-        rm -f /tmp/t.tgz; \
-    done; exit 0
+    url="$(curl -fsSL https://api.github.com/repos/dwisiswant0/crlfuzz/releases/latest \
+          | grep -oE 'https://[^\"]*crlfuzz_[^\"]*linux_amd64\.tar\.gz' | head -1)"; \
+    if [ -n "$url" ]; then \
+        curl -fsSL "$url" -o /tmp/crlfuzz.tgz \
+            && tar -xzf /tmp/crlfuzz.tgz -C /usr/local/bin crlfuzz \
+            && chmod +x /usr/local/bin/crlfuzz \
+            || echo "[build] crlfuzz not installed (best-effort)"; \
+    else echo "[build] crlfuzz: no release asset (skipped)"; fi; \
+    rm -f /tmp/crlfuzz.tgz; exit 0
+
+# dalfox (XSS): v3+ ships the binary as dalfox-<ver>-linux-x86_64.tar.gz (NOT the
+# old _linux_amd64) with the binary inside a subfolder - match that and strip it.
+RUN set +e; \
+    url="$(curl -fsSL https://api.github.com/repos/hahwul/dalfox/releases/latest \
+          | grep -oE 'https://[^\"]*dalfox-[^\"]*-linux-x86_64\.tar\.gz' \
+          | grep -v musl | head -1)"; \
+    if [ -n "$url" ]; then \
+        curl -fsSL "$url" -o /tmp/dalfox.tgz \
+            && tar -xzf /tmp/dalfox.tgz -C /usr/local/bin --strip-components=1 --wildcards '*/dalfox' \
+            && chmod +x /usr/local/bin/dalfox \
+            || echo "[build] dalfox not installed (best-effort)"; \
+    else echo "[build] dalfox: no release asset (skipped)"; fi; \
+    rm -f /tmp/dalfox.tgz; exit 0
+
+# subzy (subdomain takeover): publishes no prebuilt binary, so it's compiled in
+# the Go builder stage above and copied in here.
+COPY --from=gobuild /go/bin/subzy /usr/local/bin/subzy
 
 # Repo-shipped Python modules (SSTImap SSTI, CMSmap CMS, jwt_tool JWT):
 # clone and expose a CLI on PATH. best-effort, same rule as above.
