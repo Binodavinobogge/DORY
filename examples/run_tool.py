@@ -1,6 +1,6 @@
 """Runs ONE single tool from the catalog and shows its result.
 
-Useful when the "brain" (a person, or Claude in chat) drives DORY by hand:
+Useful when the "brain" (a person, or an AI assistant in chat) drives DORY by hand:
 the brain says which tool to use, you run it here, paste the result back,
 and the brain decides the next move.
 

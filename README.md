@@ -55,7 +55,7 @@ the HUD: `python -m dory.hud <target>`.
 ### The HUD in red: offensive mode
 
 <p align="center">
-  <img src="docs/demo/dory-hud-red.png" alt="The DORY HUD in red, with the OFFENSIVE MODE badge and the authorization shown under the header" width="900">
+  <img src="docs/demo/dory-hud-red.gif" alt="The DORY HUD in red, with the OFFENSIVE MODE badge and the authorization shown under the header" width="900">
 </p>
 
 When you confirm an offensive run, the whole HUD turns **red**: a blinking
@@ -64,7 +64,7 @@ target is authorized. Recon started from the menu always keeps the normal colors
 and DORY never moves from recon to attack without your yes
 ([how it works](#recon-then-offensive-only-when-you-say-so)).
 
-The screenshot is from an earlier version, on my own machine (`127.0.0.1`): it
+The clip is from an earlier version, on my own machine (`127.0.0.1`): it
 shows the red theme during a recon run authorized by a scope file. Today the menu
 keeps recon in the normal colors; only `python -m dory.hud <target>` still goes
 red that way, with `DORY_OFFENSIVE=1` and the target in the scope file.
