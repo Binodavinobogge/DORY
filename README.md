@@ -266,14 +266,57 @@ the docs:
   2. the target is written in a **scope** file (`dory-scope.txt`): host, domain
      or network you're authorized for.
 
-  Without both, they don't even exist. And they **always** run inside the
-  sandbox. There's also a dedicated Docker image (`Dockerfile.offensive`).
+  Without both, they refuse to start. How to turn them on: next section.
+
+## Offensive mode, step by step
+
+**What it's for.** Recon *looks* at a target: open ports, pages, certificates.
+The offensive modules *test* it, to check whether a weakness is really there:
+`sqlmap`, `commix`, `hydra` and `nuclei-dast`. That can cause trouble on the
+other side, so use them **only on systems you own or have written permission
+to test**.
+
+**What has to be true before one starts:**
+
+| Check | How you pass it | If it's missing |
+|---|---|---|
+| 1. You turned it on | `DORY_OFFENSIVE=1` | blocked |
+| 2. The target is authorized | it's listed in `dory-scope.txt` | blocked |
+| 3. There's a sandbox | Linux, macOS, or the Docker image | blocked |
+
+The **sandbox** is a fence around the program: if it misbehaves, the damage stays
+inside. DORY uses the best one that works: bubblewrap, then firejail, then plain
+CPU/memory limits (the weakest: they don't isolate files or network). Plain
+Windows has none of them, so there the modules refuse to start: use Docker, where
+the container itself is the fence.
+
+**1. Write your scope file**, one authorized host, domain or network per line:
+
+```bash
+cp dory-scope.example.txt dory-scope.txt
+```
+
+**2a. On Windows (or anywhere), with Docker.** Start Docker Desktop, then:
+
+```bash
+docker build -f Dockerfile.offensive -t dory-offensive .
+docker run --rm -it -e DORY_OFFENSIVE=1 -v "${PWD}/dory-scope.txt:/dory/dory-scope.txt:ro" dory-offensive examples/run_offensive.py <host-in-scope>
+```
+
+Inside a container `localhost` is the container itself, not your computer.
+
+**2b. On Linux or macOS, without Docker:**
 
 ```bash
 export DORY_OFFENSIVE=1
-cp dory-scope.example.txt dory-scope.txt   # write YOUR authorized hosts in it
 python examples/run_offensive.py <host-in-scope>
 ```
+
+The example prints each check, then tries `sqlmap` with its most cautious profile.
+If something is missing you get `status=blocked` and the reason.
+
+**In the HUD**, a target that passes the first two checks turns everything red.
+It's a warning light: the agents in the menu still use the recon catalog only.
 
 ## Tests
 

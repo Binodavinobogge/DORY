@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -148,6 +149,30 @@ class TestOffensiveGuard(unittest.TestCase):
         tool = force_offensive(force=True)["sqlmap"]
         res = tool.run("some-random-victim.com", profile="detect")
         self.assertEqual(res.status, "blocked")
+
+    def test_no_sandbox_no_run(self):
+        # both locks open, but no sandbox (plain Windows): nothing must start
+        with tempfile.TemporaryDirectory() as d:
+            scope = os.path.join(d, "scope.txt")
+            with open(scope, "w") as f:
+                f.write("localhost\n")
+            os.environ["DORY_OFFENSIVE"] = "1"
+            os.environ["DORY_SCOPE_FILE"] = scope
+            tool = force_offensive(force=True)["sqlmap"]
+            with mock.patch("dory.offensive.base.available_backend", return_value="none"), \
+                    mock.patch("dory.offensive.base.run_sandboxed") as run:
+                res = tool.run("localhost", profile="detect")
+        self.assertEqual(res.status, "blocked")
+        self.assertIn("no sandbox", res.summary)
+        run.assert_not_called()
+
+    def test_broken_bwrap_is_skipped(self):
+        # installed but not allowed to work (default Docker): use the next one
+        from dory.sandbox import runner
+        which = {"bwrap": "/usr/bin/bwrap"}.get
+        with mock.patch.object(runner.shutil, "which", which), \
+                mock.patch.object(runner, "_bwrap_works", return_value=False):
+            self.assertNotEqual(runner.available_backend(), "bubblewrap")
 
 
 class TestMultiAgent(unittest.TestCase):

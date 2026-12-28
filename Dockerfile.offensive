@@ -1,8 +1,9 @@
 # DEDICATED image for DORY's offensive modules (brute-force, injection).
 #
 # It's kept separate from the normal image on purpose: the "noisy" tools
-# (sqlmap, hydra, commix) live ONLY here, not in the recon image. It ships
-# bubblewrap, so each tool runs in a sandbox with isolated namespaces
+# (sqlmap, hydra, commix) live ONLY here, not in the recon image. The container
+# is what isolates them from your computer. By default Docker doesn't let
+# bubblewrap work in here, so DORY adds CPU/memory limits instead
 # (see dory/sandbox).
 #
 # USE ONLY ON SYSTEMS YOU ARE AUTHORIZED FOR.

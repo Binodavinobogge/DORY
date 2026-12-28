@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 try:  # the resource module only exists on Unix (Linux/Mac)
@@ -38,9 +39,22 @@ class SandboxResult:
     argv: list[str] = field(default_factory=list)
 
 
+@lru_cache(maxsize=None)
+def _bwrap_works(path: str) -> bool:
+    """Installed isn't enough: inside a default Docker container bwrap is there
+    but isn't allowed to create namespaces, and every command would fail."""
+    try:
+        return subprocess.run(_bwrap_argv(SandboxConfig(), ["true"]),
+                              capture_output=True, timeout=10,
+                              env=_clean_env()).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def available_backend() -> str:
-    """The best backend available on this machine."""
-    if shutil.which("bwrap"):
+    """The best backend that really works on this machine."""
+    bwrap = shutil.which("bwrap")
+    if bwrap and _bwrap_works(bwrap):
         return "bubblewrap"
     if shutil.which("firejail"):
         return "firejail"
