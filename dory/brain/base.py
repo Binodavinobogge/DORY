@@ -24,5 +24,7 @@ class Decision:
 class Brain:
     """Base class: every concrete brain inherits from this."""
 
+    max_steps: int = 12     # how many steps a run gets, unless the agent says otherwise
+
     def decide(self, objective: str, tools: dict, evidence: list) -> Decision:
         raise NotImplementedError

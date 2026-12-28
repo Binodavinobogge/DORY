@@ -711,6 +711,7 @@ def run_with_hud(agent_factory: Callable[[Callable[[str], None],
                         pass
             except KeyboardInterrupt:
                 cancel.set()
+                agent.interrupt()
                 raise
     finally:
         player.close()

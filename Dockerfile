@@ -19,17 +19,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # 2) apt "best-effort" set: handy but not always in the repos. If missing, it's
 #    skipped (|| true) without breaking the build; at runtime the tool says "not installed".
 RUN apt-get update && for p in \
-        whatweb wafw00f dnsrecon enum4linux smbmap ffuf gobuster amass theharvester; do \
+        whatweb wafw00f dnsrecon enum4linux smbmap ffuf gobuster amass theharvester testssl.sh; do \
         apt-get install -y --no-install-recommends "$p" || true; \
     done && rm -rf /var/lib/apt/lists/*
 
 # 3) Python tools installable via pip (best-effort).
-RUN pip install --no-cache-dir sslyze dirsearch arjun droopescan || true
+#    One at a time: if one doesn't install, the others still do.
+RUN for p in sslyze dirsearch arjun shcheck waymore wafw00f; do \
+        pip install --no-cache-dir "$p" || true; \
+    done
 
 # NOTE: the Go/Rust tools (subfinder, httpx, naabu, dnsx, katana, nuclei,
 # assetfinder, gau, gospider, findomain, rustscan, feroxbuster, webanalyze)
 # aren't here, to keep the image light. Add them when you need them; without
-# them DORY still works (it skips them gracefully).
+# them DORY still works: it skips them and lists them at the end of the run.
 
 WORKDIR /dory
 

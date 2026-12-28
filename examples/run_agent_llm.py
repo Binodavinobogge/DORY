@@ -14,7 +14,6 @@ WARNING: use ONLY on targets you are authorized to test.
 """
 import argparse
 import os
-import shutil
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -41,7 +40,7 @@ def main() -> None:
 
     # give the model only the tools actually installed on this machine
     tools = {n: t for n, t in default_tools().items()
-             if not getattr(t, "binary", None) or shutil.which(t.binary)}
+             if not t.missing()}
 
     try:
         brain = LLMBrain(provider=args.provider, model=args.model, base_url=args.base_url)

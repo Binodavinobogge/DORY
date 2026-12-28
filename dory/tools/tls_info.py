@@ -12,6 +12,7 @@ import ssl
 from typing import Any
 
 from .base import Tool, ToolResult
+from .target import parse_target
 
 try:
     import certifi
@@ -22,10 +23,12 @@ except Exception:
 
 def _clean_host(target: str) -> str:
     """Strips the scheme (https://), any path and port: only the host is left."""
-    host = target.replace("https://", "").replace("http://", "")
-    host = host.split("/")[0]      # drop the path
-    host = host.split(":")[0]      # drop a port written in the URL
-    return host
+    return parse_target(target).host
+
+
+def _default_port(target: str) -> int:
+    """The port written in the target (https://host:8443), otherwise 443."""
+    return int(parse_target(target).hostport().rsplit(":", 1)[1])
 
 
 class TlsInfoTool(Tool):
@@ -34,13 +37,15 @@ class TlsInfoTool(Tool):
                    "issuer, subject, validity and covered domains (SAN). Read-only.")
 
     def param_help(self) -> dict[str, str]:
-        return {"port": "TLS port to connect to (number, default 443)"}
+        return {"port": "TLS port to connect to (number, default: the target's, or 443)"}
 
     def describe_command(self, target: str, **params: Any) -> str:
-        return f"python · TLS handshake {_clean_host(target)}:{params.get('port', 443)}"
+        return f"python · TLS handshake {_clean_host(target)}:{params.get('port') or _default_port(target)}"
 
-    def run(self, target: str, port: Any = 443, **params: Any) -> ToolResult:
+    def run(self, target: str, port: Any = None, **params: Any) -> ToolResult:
         host = _clean_host(target)
+        if port is None:
+            port = _default_port(target)
         try:
             port = int(port)
         except (TypeError, ValueError):
