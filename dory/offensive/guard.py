@@ -7,18 +7,26 @@ start on their own: they must pass TWO checks, both in the CODE (not the prompt)
 1. Explicit OPT-IN: the DORY_OFFENSIVE environment variable must be "1".
    Without it, the offensive modules aren't even loaded into the catalog.
 
-2. SCOPE (authorized scope): the target must appear in a scope file
-   (DORY_SCOPE_FILE, default `dory-scope.txt`): one line per authorized host or
-   domain. If the target isn't listed, the tool REFUSES to run. This mirrors the
-   golden rule of pentesting: don't touch anything outside the agreed scope.
+2. SCOPE (authorized scope): the target must be authorized, in one of two ways.
+   - a scope file (DORY_SCOPE_FILE, default `dory-scope.txt`): one line per
+     authorized host/domain/CIDR; or
+   - a MANUAL CONFIRMATION made during the session (the "button"): after the
+     recon scan the person confirms the found target, and that confirmation
+     authorizes exactly that target for this run - no file needed.
+   Either way, a target that nobody authorized makes the tool REFUSE to run.
+   This mirrors the golden rule of pentesting: don't touch anything outside the
+   agreed scope.
 
-This file is NOT meant to bypass controls: it exists to enforce one.
+This file is NOT meant to bypass controls: it exists to enforce one. The manual
+confirmation REPLACES the scope-file step, it does not skip it: a person still
+has to say yes, every time, before anything offensive starts.
 """
 from __future__ import annotations
 
 import ipaddress
 import os
 from dataclasses import dataclass
+from typing import Iterable
 from urllib.parse import urlparse
 
 
@@ -29,6 +37,36 @@ def offensive_enabled() -> bool:
 
 def scope_file_path() -> str:
     return os.environ.get("DORY_SCOPE_FILE", "dory-scope.txt")
+
+
+# Hosts the person has manually confirmed, in this session, for the offensive
+# run (the "button"). It is filled ONLY by an explicit human confirmation
+# (see authorize_session) and lasts for that run: it is never set by the agent.
+_SESSION_SCOPE: set[str] = set()
+
+
+def authorize_session(targets: Iterable[str]) -> list[str]:
+    """Records the hosts a PERSON has just confirmed for the offensive run.
+
+    This is the "button": the confirmation authorizes exactly these targets and
+    takes the place of the scope file. Returns the hosts that were added.
+    """
+    added: list[str] = []
+    for t in targets:
+        host = _host_of(t)
+        if host:
+            _SESSION_SCOPE.add(host)
+            added.append(host)
+    return added
+
+
+def clear_session_scope() -> None:
+    """Forgets the manual confirmations (end of a run)."""
+    _SESSION_SCOPE.clear()
+
+
+def session_scope() -> list[str]:
+    return sorted(_SESSION_SCOPE)
 
 
 def _host_of(target: str) -> str:
@@ -93,11 +131,16 @@ def authorize(target: str, scope_path: str | None = None) -> Authorization:
     host = _host_of(target)
     if not host:
         return Authorization(False, f"invalid target: '{target}'")
+    # the button: a target a person confirmed this session is authorized, with
+    # no file needed. Checked first so the manual confirmation can stand alone.
+    for entry in _SESSION_SCOPE:
+        if _match(host, entry):
+            return Authorization(True, f"'{host}' authorized by manual confirmation")
     scope = load_scope(scope_path)
     if not scope:
         return Authorization(False,
-            f"no authorized scope: create '{scope_file_path()}' with the hosts "
-            "you are authorized for (one line per host/domain/CIDR)")
+            "no authorized target: confirm it manually (the button) after the "
+            f"scan, or list it in the scope file ({scope_file_path()})")
     for entry in scope:
         if _match(host, entry):
             return Authorization(True, f"'{host}' authorized by scope ('{entry}')")

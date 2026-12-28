@@ -184,33 +184,125 @@ def _installed(tools: dict) -> dict:
 
 
 def _run_agent(m: Menu, brain, tools: dict, objective: str, target: str,
-               store) -> None:
-    """Runs the agent: inside the live HUD when the terminal can, else plain."""
+               store, offensive: bool = False) -> None:
+    """Runs the agent: inside the live HUD when the terminal can, else plain.
+
+    offensive=False is a recon run: the HUD stays green and, when it's done,
+    DORY offers the offensive follow-up. offensive=True is the confirmed attack
+    run: the HUD is red and there's no further offer.
+    """
     from .agent import Agent
 
     if m.hud:
         from .hud import run_with_hud
 
         voce = next((v for v in m.voci if v.key == m.last_choice), None)
+        mode = "OFFENSIVE (confirmed)" if offensive else "authorized: yes"
         intro = ["$ python -m dory", "",
                  f"dory> {m.last_choice}" + (f"   {voce.label.split('(')[0].strip()}" if voce else ""),
-                 f"  target: {target}", "  authorized: yes", ""]
+                 f"  target: {target}", f"  {mode}", ""]
 
         def factory(log, on_event, cancel):
             return Agent(brain, tools, store, log=log, on_event=on_event, cancel=cancel)
 
         report = run_with_hud(factory, target, objective, brain, store,
-                              menu_key=m.last_choice, intro=intro, sound=m.sound)
+                              menu_key=m.last_choice, intro=intro, sound=m.sound,
+                              offensive=offensive)
         m.say(report)
     else:
         agent = Agent(brain, tools, store, log=m.say)
         m.say(agent.run(objective=objective, target=target))
     _fine_run(m, store)
+    if not offensive:
+        _offensive_followup(m, target, store)
 
 
 def _fine_run(m: Menu, store) -> None:
     m.say(f"\n  evidence saved in {DB_PATH} (run {store.run_id})")
     m.say("  view it with option [7], or get the report with [6].")
+
+
+def _offensive_followup(m: Menu, target: str, recon_store) -> None:
+    """After recon: show what was found and, ONLY with the person's explicit
+    confirmation, move on to the offensive modules on that target.
+
+    The confirmation is the button: it authorizes exactly this target for this
+    run, in place of the scope file. DORY never moves from recon to attack on
+    its own, and nothing offensive starts outside an isolated environment.
+    """
+    from .brain.facts import Facts
+    from .offensive.brain import plan, recon_summary
+    from .offensive.catalog import docker_offensive_tools
+    from .offensive.guard import offensive_enabled
+
+    items = list(recon_store.items)
+    m.say("")
+    m.say(m.paint(CYAN, "  what recon found:"))
+    for line in recon_summary(items):
+        m.say("    " + line)
+
+    if not offensive_enabled():
+        m.say("")
+        m.say("  offensive mode is OFF. To use it, start DORY with DORY_OFFENSIVE=1")
+        m.say("  and only against systems you are authorized to attack.")
+        return
+
+    would = plan(Facts(items), docker_offensive_tools(force=True))
+    m.say("")
+    m.say(m.paint(RED, "  >>> OFFENSIVE MODE available <<<"))
+    if would:
+        m.say("  on your confirmation, DORY would run (inside an isolated container):")
+        for name, reason in would:
+            m.say(f"    - {name}: {reason}")
+    else:
+        m.say("  recon didn't surface an obvious offensive target; you can still confirm.")
+    m.say("")
+    m.say("  confirming AUTHORIZES these tools against this target for this run")
+    m.say("  (it takes the place of the scope file). DORY attacks nothing without it.")
+    if not m.confirm(f"start OFFENSIVE mode against {target}? (authorized systems only)"):
+        m.say("  ok, staying in recon. nothing was attacked.")
+        return
+    _launch_offensive(m, target, items)
+
+
+def _launch_offensive(m: Menu, target: str, recon_evidence) -> None:
+    """Picks the isolation, authorizes the confirmed target, and runs the
+    offensive agent. Prefers the Docker container (started by DORY itself);
+    falls back to a local sandbox; refuses if there is neither."""
+    from .offensive import docker, guard
+    from .offensive.brain import OffensiveBrain
+    from .offensive.catalog import docker_offensive_tools, offensive_tools
+    from .sandbox import available_backend
+
+    st = docker.engine_ready()
+    if st.ready:
+        m.say(m.paint(RED, "  starting the offensive container (Docker)..."))
+        ok, why = docker.ensure_image(log=m.say)
+        if not ok:
+            m.say(m.paint(RED, f"  could not prepare the container: {why}"))
+            m.say("  nothing was attacked (no isolated environment).")
+            return
+        m.say(m.paint(GREEN, f"  {why}"))
+        tools = docker_offensive_tools(force=True)
+    elif available_backend() != "none":
+        m.say(f"  Docker isn't available ({st.reason})")
+        m.say("  this machine has a local sandbox, so DORY runs the attack there instead.")
+        tools = offensive_tools(force=True)
+    else:
+        m.say(m.paint(RED, f"  can't start the offensive run: {st.reason}"))
+        m.say("  DORY won't attack outside an isolated environment. Install and start")
+        m.say("  Docker Desktop (or run DORY on Linux), then scan again and confirm.")
+        return
+
+    # the button: authorize exactly this target, for this run only
+    guard.authorize_session([target])
+    objective = "Offensive checks on the confirmed target"
+    store = _store(objective, target)
+    try:
+        _run_agent(m, OffensiveBrain(recon_evidence), tools, objective, target,
+                   store, offensive=True)
+    finally:
+        guard.clear_session_scope()
 
 
 def _azione_regole(m: Menu) -> None:

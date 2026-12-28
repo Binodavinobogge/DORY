@@ -10,23 +10,18 @@ want more, add profiles, staying inside your scope.
 """
 from __future__ import annotations
 
+from typing import Type
+
 from ..tools.base import Tool
 from . import guard
-from .base import OffensiveTool
+from .base import DockerOffensiveTool, OffensiveTool
 
 
-def offensive_tools(force: bool = False) -> dict[str, Tool]:
-    """Returns the offensive modules ONLY if the opt-in is on.
-
-    With force=False (default) and opt-in off, returns an empty dict: that way
-    an autonomous agent doesn't even see them. force=True is for the tests.
-    """
-    if not force and not guard.offensive_enabled():
-        return {}
-
-    tools: list[Tool] = [
+def _build(cls: Type[OffensiveTool]) -> list[OffensiveTool]:
+    """The offensive modules, built from `cls` (local sandbox OR Docker)."""
+    return [
         # --- SQL injection (testing, not mass dumping) ---
-        OffensiveTool(
+        cls(
             "sqlmap", "sqlmap",
             "SQL injection testing on a URL (sqlmap). Only on targets in scope.",
             profiles={
@@ -40,7 +35,7 @@ def offensive_tools(force: bool = False) -> dict[str, Tool]:
             default_profile="detect", timeout=600.0),
 
         # --- credential brute-force (needs user-supplied lists) ---
-        OffensiveTool(
+        cls(
             "hydra", "hydra",
             "Tries credentials against a service (hydra). Needs lists in /data "
             "(users.txt, passwords.txt) mounted in the sandbox. Authorized scope only.",
@@ -54,7 +49,7 @@ def offensive_tools(force: bool = False) -> dict[str, Tool]:
             default_profile="ssh", timeout=600.0),
 
         # --- command injection testing (targeted) ---
-        OffensiveTool(
+        cls(
             "commix", "commix",
             "Command injection testing on a URL (commix). Authorized scope only.",
             profiles={
@@ -63,7 +58,7 @@ def offensive_tools(force: bool = False) -> dict[str, Tool]:
             default_profile="detect", timeout=600.0),
 
         # --- active template vulnerability scanner (DAST fuzzing) ---
-        OffensiveTool(
+        cls(
             "nuclei-dast", "nuclei",
             "Active scan with fuzzing templates (nuclei -dast). More invasive "
             "than recon: authorized scope only.",
@@ -72,4 +67,23 @@ def offensive_tools(force: bool = False) -> dict[str, Tool]:
             },
             default_profile="dast", timeout=600.0),
     ]
-    return {t.name: t for t in tools}
+
+
+def offensive_tools(force: bool = False) -> dict[str, Tool]:
+    """The offensive modules that run in the LOCAL sandbox (bubblewrap/firejail).
+
+    Returns them ONLY if the opt-in is on; with opt-in off an autonomous agent
+    doesn't even see them (empty dict). force=True is for the tests.
+    """
+    if not force and not guard.offensive_enabled():
+        return {}
+    return {t.name: t for t in _build(OffensiveTool)}
+
+
+def docker_offensive_tools(force: bool = False) -> dict[str, Tool]:
+    """The same offensive modules, but each one runs INSIDE the
+    Dockerfile.offensive container (DORY starts it on confirmation). Same opt-in
+    rule as above."""
+    if not force and not guard.offensive_enabled():
+        return {}
+    return {t.name: t for t in _build(DockerOffensiveTool)}

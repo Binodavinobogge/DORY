@@ -10,13 +10,13 @@ Differences from the normal CommandTool:
 """
 from __future__ import annotations
 
+import shutil
+import subprocess
 from typing import Any
 
 from ..sandbox import SandboxConfig, available_backend, run_sandboxed
-import shutil
-
 from ..tools.base import Tool, ToolResult
-from . import guard
+from . import docker, guard
 
 
 class OffensiveTool(Tool):
@@ -85,4 +85,62 @@ class OffensiveTool(Tool):
                   "sandbox": res.backend, "authorized_by": auth.reason,
                   "stdout": res.stdout, "stderr": res.stderr},
             error=("timeout" if res.timed_out else None),
+        )
+
+
+class DockerOffensiveTool(OffensiveTool):
+    """Same tool, but it runs INSIDE the Dockerfile.offensive container.
+
+    DORY starts the container itself after the manual confirmation, so there's
+    no local sandbox to check: the container is the isolation. If Docker isn't
+    installed or isn't running, it runs NOTHING and returns status "blocked".
+    """
+
+    def run(self, target: str, **params: Any) -> ToolResult:
+        # 1) authorization (opt-in + the manually confirmed target)
+        auth = guard.authorize(target)
+        if not auth.allowed:
+            return ToolResult(status="blocked",
+                              summary=f"{self.name}: blocked - {auth.reason}",
+                              error=auth.reason)
+
+        # 2) Docker must be installed and running (the container is the sandbox)
+        st = docker.engine_ready()
+        if not st.ready:
+            return ToolResult(status="blocked",
+                              summary=f"{self.name}: blocked - {st.reason}",
+                              error=st.reason)
+
+        # 3) explicit profile (no aggressive default)
+        profile = params.get("profile", self.default_profile)
+        if profile not in self.profiles:
+            return ToolResult(status="error",
+                              summary=f"{self.name}: invalid profile '{profile}'",
+                              error="profile is not among the allowed ones: "
+                                    + ", ".join(self.profiles))
+
+        # 4) make sure the image is here (build it once, by itself)
+        ok, why = docker.ensure_image()
+        if not ok:
+            return ToolResult(status="error",
+                              summary=f"{self.name}: {why}", error=why)
+
+        # 5) run the binary inside the container, on the confirmed target
+        args = [a.replace(self.placeholder, target) for a in self.profiles[profile]]
+        try:
+            res = docker.run_tool(self.binary, args, timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            return ToolResult(status="error", summary=f"{self.name}: timed out",
+                              error="timeout")
+        output = ((res.stdout or "") + (res.stderr or "")).strip()
+        first = output.splitlines()[0] if output else "(no output)"
+        status = "ok" if res.returncode == 0 else "error"
+        return ToolResult(
+            status=status,
+            summary=f"{self.name} [{profile}] on {target} via docker:{docker.IMAGE} "
+                    f"(exit {res.returncode}) - {first[:140]}",
+            data={"command": [self.binary, *args], "returncode": res.returncode,
+                  "runner": "docker", "authorized_by": auth.reason,
+                  "stdout": res.stdout, "stderr": res.stderr},
+            error=None if status == "ok" else f"exit {res.returncode}",
         )
